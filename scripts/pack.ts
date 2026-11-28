@@ -174,7 +174,7 @@ const target = process.platform === 'darwin' ? '--mac' : process.platform === 'l
  * into the app's app-update.yml, where electron-updater reads which file to fetch. The x64 installer keeps the
  * names in electron-builder.yml, which the installed x64 copies update from.
  */
-const WIN_ARM64 = process.platform === 'win32' && ARCH === 'arm64'
+const WIN_ARM64 = process.platform === 'win32' && ARCH === 'arm64' && !PORTABLE
   ? [`-c.nsis.artifactName=Coopanion-Setup-${rootPkg.version}-arm64.exe`, '-c.publish.channel=latest-arm64'] : [];
 const PUBLISH_CONFIG = STEAM || PORTABLE ? [] : GITEE
   ? ['-c.publish.provider=generic', '-c.publish.url=https://astrbot-desktop.axxdww.top/coopanion-updates/']
