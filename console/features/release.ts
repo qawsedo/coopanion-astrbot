@@ -1,11 +1,11 @@
-/** Title-bar version link and update status. Native builds use the updater bridge;
- * other builds check GitHub. Steam manages its own updates.
+/** Title-bar version link and update status. Packaged builds use the updater bridge;
+ * source builds check the upstream GitHub release. Steam manages its own updates.
  */
 import { APP_CHANNEL, APP_VERSION } from '../app-version.ts';
 import { S } from './strings.ts';
 
-const REPO_URL = 'https://github.com/Pal-AI-Lab/Coopanion';
-const RELEASES_URL = `${REPO_URL}/releases/latest`;
+const REPO_URL = APP_CHANNEL === 'gitee' ? 'https://gitee.com/y-l-w/astrbot-coopanion' : APP_CHANNEL === 'github-custom' ? 'https://github.com/a-lab-lab/coopanion-astrbot' : 'https://github.com/Pal-AI-Lab/Coopanion';
+const RELEASES_URL = APP_CHANNEL === 'gitee' ? `${REPO_URL}/releases` : `${REPO_URL}/releases/latest`;
 
 /** 更新器的一步(app/updater.cjs)。 */
 export interface UpdateStep { phase: 'downloading' | 'ready' | 'failed'; version: string }
@@ -15,7 +15,7 @@ declare global {
     coopanionUpdate?: { step(): UpdateStep | null; onStep(listener: (step: UpdateStep | null) => void): () => void };
   }
 }
-const RELEASE_API = 'https://api.github.com/repos/Pal-AI-Lab/Coopanion/releases/latest';
+const RELEASE_API = APP_CHANNEL === 'gitee' ? null : `https://api.github.com/repos/${APP_CHANNEL === 'github-custom' ? 'a-lab-lab/coopanion-astrbot' : 'Pal-AI-Lab/Coopanion'}/releases/latest`;
 /** 与 Cortico WebUI 查框架 Release 同一时限。 */
 const RELEASE_TIMEOUT_MS = 15_000;
 
@@ -40,6 +40,7 @@ function isNewer(latest: string, current: string): boolean {
 let pending: Promise<ReleaseUpdate | null> | null = null;
 
 function checkRelease(): Promise<ReleaseUpdate | null> {
+  if (!RELEASE_API) return Promise.resolve(null);
   pending ??= fetch(RELEASE_API, { headers: { Accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(RELEASE_TIMEOUT_MS) })
     .then((res) => (res.ok ? res.json() as Promise<{ tag_name?: unknown; html_url?: unknown }> : null))
     .then((release) => {
@@ -77,7 +78,7 @@ function stepHint(doc: Document, { phase, version }: UpdateStep): HTMLElement {
 }
 
 export function mountRelease(doc: Document, container: Element, signal: AbortSignal): void {
-  const repo = link(doc, 'companion-version', `v${APP_VERSION} - GitHub`, REPO_URL);
+  const repo = link(doc, 'companion-version', `v${APP_VERSION}`, REPO_URL);
   repo.title = S.repoHint;
   container.appendChild(repo);
   if (APP_CHANNEL === 'steam') return;
@@ -95,6 +96,7 @@ export function mountRelease(doc: Document, container: Element, signal: AbortSig
     signal.addEventListener('abort', stop, { once: true });
     return;
   }
+  if (!RELEASE_API) return;
   void checkRelease().then((update) => {
     if (signal.aborted || !update) return;
     status.append(hint(doc, S.updateShort(update.version), S.update(update.version), update.url));

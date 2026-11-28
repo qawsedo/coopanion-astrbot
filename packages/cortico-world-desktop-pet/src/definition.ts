@@ -76,6 +76,7 @@ const DESCRIBE: WorldDescribe = {
 };
 
 export interface DesktopPetAssembly {
+  mediaHandoff?: { get(handle: string): { bytes: Uint8Array; mime: string; name?: string } | null };
   /** The bot's name as it is now, read at each use, so a rename needs no restart; the name at mount (`ctx.botName`) when absent. */
   botName?(): string;
   /** Run controls for the menu header; see `PetBotControls`. */
@@ -123,6 +124,7 @@ export function desktopPetDefinition(assembly: DesktopPetAssembly = {}): WorldDe
         },
         runtimesRoot,
         modelsDir: () => modelsDirFor(modelsRoot()),
+        mediaHandoff: assembly.mediaHandoff,
         asrApiKey: () => ctx.secret(DESKTOP_PET_SECRETS.asrApiKey),
         storeAsrApiKey: (key) => ctx.storeSecret(DESKTOP_PET_SECRETS.asrApiKey, key),
         botName: () => assembly.botName?.() ?? ctx.botName,

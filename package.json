@@ -1,7 +1,7 @@
 {
   "name": "coopanion",
   "productName": "Coopanion",
-  "version": "0.2.25",
+  "version": "0.2.27",
   "private": true,
   "description": "A desktop companion built on Cortico: a pet on your screen that talks, listens and can operate the computer",
   "license": "AGPL-3.0-or-later",
@@ -29,6 +29,7 @@
   },
   "dependencies": {
     "cortico-provider-coo": "workspace:*",
+    "cortico-provider-astrbot": "workspace:*",
     "cortico-world-desktop-pet": "workspace:*",
     "electron-updater": "^6.8.9",
     "express": "^4.22.3",

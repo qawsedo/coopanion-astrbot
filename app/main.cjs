@@ -12,7 +12,7 @@
  *   the desktop-pet World through `CORTICO_DESKTOP_PET_HOST` with the app's own switches. It uses its own profile directory.
  *
  * A build is for one channel, `coopanion.channel` in the app's package.json (scripts/pack.ts): `github`
- * (the default) updates itself from the GitHub releases; `steam` is installed and updated by Steam, does
+ * (the default) updates from upstream GitHub; `github-custom` updates from the custom GitHub Releases; `gitee` uses the configured Generic feed; `steam` is installed and updated by Steam, does
  * not run the updater, and reads figure packs from the Steam Workshop (`steam.cjs`); `portable` is the
  * Windows zip, which runs from wherever it is unpacked, writes nothing outside its folder but its login item,
  * and is updated by hand.
@@ -77,6 +77,8 @@ const APP_ID = app.isPackaged ? 'ai.pal.coopanion' : 'ai.pal.coopanion.dev';
 const BUILD = JSON.parse(readTextFile(join(APP_ROOT, 'package.json'))).coopanion ?? {};
 const STEAM = BUILD.channel === 'steam';
 const PORTABLE = BUILD.channel === 'portable';
+const GITEE = BUILD.channel === 'gitee';
+const CUSTOM_GITHUB = BUILD.channel === 'github-custom';
 const PET_HOST = process.argv.includes('--pet-host');
 /** The Windows installed build, whose data directory data-dir.cjs finds from the program's directory. */
 const WINDOWS_INSTALL = app.isPackaged && WIN && !STEAM && !PORTABLE;
@@ -243,7 +245,7 @@ if (located) {
 
 const { CoreHost } = require('./core-host.cjs');
 const { configuredLanguage, systemLanguage, textOf } = require('./i18n/index.cjs');
-const { RELEASES_URL, canUpdate, startUpdater } = require('./updater.cjs');
+const { releasesUrl, canUpdate, startUpdater } = require('./updater.cjs');
 const { takeInstallerFailure } = require('./installer-events.cjs');
 const { watchRenderer } = require(require.resolve('cortico-world-desktop-pet/host/renderer-gone.cjs'));
 /** Steam updates its build, and the portable one is updated by hand: only the others run the updater. */
@@ -303,7 +305,7 @@ const core = new CoreHost({
     // reported with the usage statistics (core/telemetry.ts)
     COOPANION_VERSION: app.getVersion(),
     // the introduction offers the whale's persona outside Steam (core/guide.ts)
-    COOPANION_CHANNEL: STEAM ? 'steam' : 'github',
+    COOPANION_CHANNEL: STEAM ? 'steam' : GITEE ? 'gitee' : CUSTOM_GITHUB ? 'github-custom' : 'github',
     COOPANION_SELF_UPDATE: SELF_UPDATE ? '1' : '0',
   },
 });
@@ -438,7 +440,7 @@ function forward(request, url, origin) {
 }
 
 /** The latest Coopanion release, for the update status in the settings window's title bar. */
-const RELEASE_CHECK = 'https://api.github.com/repos/Pal-AI-Lab/Coopanion/releases/latest';
+const RELEASE_CHECK = GITEE ? 'https://gitee.com/y-l-w/astrbot-coopanion/releases/latest' : `https://api.github.com/repos/${CUSTOM_GITHUB ? 'a-lab-lab/coopanion-astrbot' : 'Pal-AI-Lab/Coopanion'}/releases/latest`;
 /** Images of the extension market: package icons and screenshots of the official index, and GitHub avatars. */
 const MARKET_IMAGES = ['https://raw.githubusercontent.com/Pal-AI-Lab/cortico-extensions/', 'https://avatars.githubusercontent.com/'];
 const isLocal = (url) => /^(https?|wss?):\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?\//.test(url);
@@ -446,7 +448,8 @@ const isLocal = (url) => /^(https?|wss?):\/\/(127\.0\.0\.1|localhost|\[::1\])(:\
 function keepRemoteOut(ses) {
   ses.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (details, answer) => {
     const marketImage = details.resourceType === 'image' && MARKET_IMAGES.some((prefix) => details.url.startsWith(prefix));
-    answer({ cancel: !(isLocal(details.url) || details.url === RELEASE_CHECK || marketImage) });
+    const updateFeed = GITEE && details.url.startsWith('https://astrbot-desktop.axxdww.top/coopanion-updates/');
+    answer({ cancel: !(isLocal(details.url) || details.url === RELEASE_CHECK || updateFeed || marketImage) });
   });
 }
 
@@ -714,14 +717,14 @@ core.on('update-install', () => {
   restartAfterUpdate = true;
   app.quit();
 });
-core.on('releases', () => void shell.openExternal(RELEASES_URL));
+core.on('releases', () => void shell.openExternal(releasesUrl(BUILD.channel)));
 // the ChatGPT sign-in page the introduction sends to the system browser; no other address is opened
 core.on('browse', (url) => { if (url.startsWith('https://auth.openai.com/')) void shell.openExternal(url); });
 core.on('state', (state, exit) => {
   if (!exit) return;
   const detail = exit.kind === 'locked' ? T().coreLocked(exit.pid, exit.file)
     : exit.kind === 'ports-busy' ? T().corePortsBusy(exit.from, exit.to)
-      : exit.kind === 'incomplete' ? T().coreIncomplete(RELEASES_URL, exit.logFile)
+      : exit.kind === 'incomplete' ? T().coreIncomplete(releasesUrl(BUILD.channel), exit.logFile)
         : exit.kind === 'failed' ? T().coreFailed(exit.times, exit.code, exit.logFile) : T().coreRestarting(exit.code);
   if (Notification.isSupported()) new Notification({ title: 'Coopanion', body: detail, icon: WINDOW_ICON }).show();
   if (state === 'failed') dialog.showErrorBox('Coopanion', detail);

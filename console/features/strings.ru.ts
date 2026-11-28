@@ -12,7 +12,7 @@ export const S: Partial<typeof en> = {
   updateDownloadingShort: (version: string) => `Загрузка v${version}`,
   updateReadyShort: (version: string) => `v${version} готова`,
   updateFailedShort: (version: string) => `Скачать v${version}`,
-  repoHint: 'Открыть проект Coopanion на GitHub',
+  repoHint: 'Открыть проект Coopanion',
   update: (latest: string) => `Вышел Coopanion ${latest}: скачайте обновление`,
   updateDownloading: (version: string) => `Coopanion ${version} загружается в фоне`,
   updateReady: (version: string) => `Coopanion ${version} загружен и установится при выходе`,

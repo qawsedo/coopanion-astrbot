@@ -24,6 +24,7 @@ import { browserSocketEnv } from '../../base/websocket.ts';
 import { intro } from '../intro.ts';
 import { requestMode } from '../mode.ts';
 import { contextGauge, contextRing, type ContextGauge, type ContextStatus } from './context.ts';
+import { appendSayMedia, type AudioPosition, type SayMediaBlock } from './media.ts';
 import { S, STEP } from './strings.ts';
 
 const PET_PAGE = 'world:desktop-pet';
@@ -35,6 +36,7 @@ const CONTEXT_POLL_MS = 5000;
 
 interface WireImage { ref: string; mime: string; name?: string }
 interface SayBeat { text: string; mood?: Record<string, string> }
+type SayContent = SayMediaBlock;
 export interface Touch { kind: string; count: number; woke: boolean; crashed: boolean }
 interface Refs { withdrawn?: number[]; delivered?: Array<[number, number]>; transcripts?: Array<[number, string]> }
 type ChatItem =
@@ -42,7 +44,7 @@ type ChatItem =
   | { kind: 'answer'; cursor: number; ts: string; askId: string; index?: number; text?: string; dismissed?: true }
   | { kind: 'touch'; cursor: number; ts: string; touch?: Touch; text?: string }
   | { kind: 'figure'; cursor: number; ts: string; figure: { kind: string; name: Record<string, string>; reason?: string } }
-  | { kind: 'say'; cursor: number; ts: string; beats: SayBeat[]; images?: WireImage[] }
+  | { kind: 'say'; cursor: number; ts: string; beats: SayBeat[]; images?: WireImage[]; content?: SayContent[] }
   | { kind: 'ask'; cursor: number; ts: string; askId: string; question: string; options: string[]; own: boolean }
   | { kind: 'activity'; cursor: number; ts: string; steps: string[]; ms: number };
 type UserItem = Extract<ChatItem, { kind: 'user' }>;
@@ -105,6 +107,11 @@ async function mount(ctx: PageContext): Promise<void> {
   /** Kept across re-renders: what is typed into an open question's own-answer box, and which step lists are expanded. */
   const ownDrafts = new Map<string, string>();
   const expanded = new Set<string>();
+  const audioPlayed = new Set<string>();
+  const audioPositions = new Map<string, AudioPosition>();
+  const markExistingAudio = (item: ChatItem): void => {
+    if (item.kind === 'say') for (const block of item.content ?? []) if (block.type === 'audio') audioPlayed.add(block.ref);
+  };
 
   // ---- layout
   // the page's heading as on every page; the run phase and the way to the Console page take the note's line
@@ -311,15 +318,34 @@ async function mount(ctx: PageContext): Promise<void> {
       if (it.kind === 'figure') { group = null; const line = S.figure(it.figure.kind, localName(it.figure.name), bot); thread.append(ui.h('div', 'chat-note', it.figure.reason ? S.figureWhy(line, it.figure.reason) : line)); continue; }
       if (it.kind === 'say') {
         const body = cooBody();
-        for (const beat of it.beats) {
-          const row = ui.h('div', 'sayrow');
-          const said = ui.h('div', 'pet-bubble say');
-          said.append(linked(beat.text));
-          row.append(said);
-          if (beat.mood) row.append(ui.h('span', 'mood', localName(beat.mood)));
-          body.append(row);
+        if (it.content?.length) {
+          appendSayMedia(doc, body, it.content as SayMediaBlock[], {
+            blobUrl,
+            textNode: (text, mood) => {
+              const row = ui.h('div', 'sayrow');
+              const said = ui.h('div', 'pet-bubble say');
+              said.append(linked(text));
+              row.append(said);
+              if (mood) row.append(ui.h('span', 'mood', localName(mood)));
+              return row;
+            },
+            imageNode: (block) => thumb(block),
+            voiceLabel: S.voice,
+            autoPlayed: audioPlayed,
+            positions: audioPositions,
+            signal: ctx.signal,
+          });
+        } else {
+          for (const beat of it.beats) {
+            const row = ui.h('div', 'sayrow');
+            const said = ui.h('div', 'pet-bubble say');
+            said.append(linked(beat.text));
+            row.append(said);
+            if (beat.mood) row.append(ui.h('span', 'mood', localName(beat.mood)));
+            body.append(row);
+          }
+          for (const img of it.images ?? []) body.append(thumb(img));
         }
-        for (const img of it.images ?? []) body.append(thumb(img));
       } else if (it.kind === 'ask') cooBody().append(askNode(it, it.askId === openAsk));
       else if (it.kind === 'activity' && shownSteps(it.steps).length) cooBody().append(activityNode(String(it.cursor), shownSteps(it.steps), S.seconds(Math.max(1, Math.round(it.ms / 1000))), false));
     }
@@ -411,7 +437,7 @@ async function mount(ctx: PageContext): Promise<void> {
             openAsk = typeof f.askId === 'string' ? f.askId : null;
             takeRefs(f.refs as Refs | undefined);
             const waiting = new Set(Array.isArray(f.pending) ? f.pending as number[] : []);
-            for (const it of (f.items as ChatItem[]) ?? []) addItem(it, waiting.has(it.cursor));
+            for (const it of (f.items as ChatItem[]) ?? []) { markExistingAudio(it); addItem(it, waiting.has(it.cursor)); }
             composer.setPlaceholder(S.placeholder(bot));
             refresh();
             toBottom();
@@ -421,6 +447,7 @@ async function mount(ctx: PageContext): Promise<void> {
             const height = scroll.scrollHeight;
             for (const it of (f.items as ChatItem[]) ?? []) {
               if (withdrawnRefs.has(it.cursor)) continue;
+              markExistingAudio(it);
               const at = deliveredRefs.get(it.cursor);
               const text = transcriptRefs.get(it.cursor);
               addItem(it.kind === 'user' ? { ...it, ...(at !== undefined ? { at } : {}), ...(text !== undefined ? { text } : {}) } : it);

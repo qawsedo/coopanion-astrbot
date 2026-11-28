@@ -20,7 +20,7 @@ bot 在屏幕底边有一个小身体,由一个形象包提供(见下文):内置
 
 | 工具 | 作用 | 回执 |
 |---|---|---|
-| `pet_say(script, images?)` | 冒气泡说话;`【词】` 先做动作再换新气泡,`<词>` 打字到那里时做。`images` 是附件句柄,图片只显示在对话页;只有图片时不要求桌宠窗口在线 | 立即返回,报约显示多久、前面排了多久 |
+| `pet_say(script, images?, content?)` | 冒气泡说话;`【词】` 先做动作再换新气泡,`<词>` 打字到那里时做。`content` 按顺序混排文字、图片和音频;媒体只显示或播放在对话页;只有媒体时不要求桌宠窗口在线 | 立即返回,报约显示多久、前面排了多久 |
 | `pet_ask(question, options, allowOwnAnswer)` | 提问气泡,最多 3 个选项,默认再加一格自己写 | 立即返回;回答以 `[answer]` 事件送达 |
 | `pet_move_to(to, run, params?)` | 走(跑)到桌宠所在屏幕横向 0–1 处,或 `left` `center` `right` `cursor`;或去当前形象包自己的目标(见「形象包」的 `moves`),`params` 是那个目标的数值 | 走到或被打断才返回,最多 30 秒;`interruptible`,收到 interrupt 时停在原地并写明位置 |
 | `pet_act(actions)` | 不说话,依次做一串表情或动作 | 立即返回;词表里标着保持的词(Coo 的 `sit` `sleep`)保持到下个动作 |
@@ -42,7 +42,7 @@ bot 在屏幕底边有一个小身体,由一个形象包提供(见下文):内置
 | `desktop-pet.speech` | `[voice] 伙伴:…` | 说话键收音 interrupt,一直收音 flush |
 | `desktop-pet.message` | `[typed] 伙伴:…`(悬停按钮;`worlds.desktop-pet.doubleClickChat` 打开时也可双击,`typeKey.enabled` 打开时也可按打字键;或对话页,可附图片) | preempt |
 | `desktop-pet.answer` | `[answer] 伙伴回答「问题」:选了第 2 项「…」` / 自己写的 / 关掉没答 | flush,关掉没答为 debounce |
-| `desktop-pet.touch` | `[touch] 伙伴戳了你 3 下` / 摸了摸 / 拎起来甩了出去 / 摔晕 | `worlds.desktop-pet.touch.wakeOn` 让它唤醒的种类 debounce,其余 piggyback |
+| `desktop-pet.touch` | `[touch] [count=3] 伙伴戳了你 3 下` / 摸了摸 / 拎起来甩了出去 / 摔晕 | `worlds.desktop-pet.touch.wakeOn` 让它唤醒的种类 debounce,其余 piggyback |
 | `desktop-pet.talk-key` | `[talk-key] 说话键读不到,伙伴按说话键说的话收不到:原因`(语音输入开着时，每次运行每种原因一条) | flush |
 | `desktop-pet.figure` | `[figure] 你现在的样子:…`(对方换了形象或打扮;bot 用 `pet_set` 自己换的不报) / `[figure] …没能显示出来(原因),你现在是 Coo 的样子` / `[figure] 词表变了。…`;词表或形象自己的目标有变化时都附上 | 换装 debounce,显示失败 flush |
 | `desktop-pet.holiday` | `[holiday] 今天是圣诞节。` / 2027 年元旦那条另写烟花和动作词 `fireworks_2027` | debounce |
@@ -52,7 +52,7 @@ bot 在屏幕底边有一个小身体,由一个形象包提供(见下文):内置
 
 节日事件按对方的本地日期(12 月 25 日、2027 年 1 月 1 日),在当天桌宠第一次出现在桌面上时发,桌宠开着跨过零点的一分钟内也发;事件库里当天已有这条就不再发,重连和重启都一样。收到元旦事件的那一轮,`pet_act` 认 `fireworks_2027`,桌宠页在身后放 6.5 秒烟花(`web/new-year-2027.svg`);放过一次或这一轮结束就不再认。
 
-同一种互动 2.5 秒内连着来,并成一条带次数的事件。`wakeOn`(「习惯」页的「回应模式」)默认 `poke`:只有戳唤醒,摸头、放下和甩出跟着下一批送;`all` 都唤醒;`none` 都跟着下一批送;`custom` 只有 `touch.wakeKinds` 里的种类(`poke` `pet` `throw` `drop`,摔晕算在它结束的那次甩出或放下里)唤醒。鼠标划过桌宠也算摸头,拖开挡路的桌宠也算放下。一条互动按 debounce 送出后,到 bot 下一次结束一轮前,其余互动都按 piggyback 送。「伙伴」取自 `worlds.desktop-pet.user`,空着时是应用语言的默认称呼(`src/i18n`)。
+同一种互动 2.5 秒内连着来,并成一条带次数的事件。`wakeOn`(「习惯」页的「回应模式」)默认 `all`:戳、摸头、放下和甩出都会唤醒;`poke` 只让戳唤醒;`none` 都跟着下一批送;`custom` 只有 `touch.wakeKinds` 里的种类(`poke` `pet` `throw` `drop`,摔晕算在它结束的那次甩出或放下里)唤醒。鼠标划过桌宠也算摸头,拖开挡路的桌宠也算放下。每条完成的互动按 debounce 单独送;同一种连续互动仍按现有合并时间合成一条并保留次数。「伙伴」取自 `worlds.desktop-pet.user`,空着时是应用语言的默认称呼(`src/i18n`)。
 
 ## 桌宠窗口
 
@@ -614,7 +614,7 @@ macOS 的辅助功能查询每次最多等待 200ms,超时后仍报告前台程�
 控制台页 `world:desktop-pet` 的 `chat` 推送连接(`src/chat.ts`,没有对应的面板)给应用做对话页:
 
 - 页面发 `send` 的文字和图片作为 `desktop-pet.message` 投递;送达前在页面上排队,`now` 让它以 interrupt 立即送达,`withdraw` 撤回(需要宿主提供 `promotePending` / `withdrawPending`);World 的 `onEventsSettled` 告诉页面何时送达。
-- `pet_say` 的每一拍、`pet_ask` 的问题、两句话之间调用过的工具名记为 `desktop-pet.self` 事件,只落库不投递;`hello` 时 World 从事件库还原历史,排过队的消息放在送达的位置。`pet_say` 的图片按句柄读出字节后重新附在这条事件上,存成 `log:` 附件。页面经控制台的 `/api/blob` 取消息里的图片。
+- `pet_say` 的每一拍、`pet_ask` 的问题、两句话之间调用过的工具名记为 `desktop-pet.self` 事件,只落库不投递;`hello` 时 World 从事件库还原历史,排过队的消息放在送达的位置。`pet_say` 的媒体按句柄读出字节后重新附在这条事件上,存成 `log:` 附件;内容块顺序保存在事件元数据中。页面经控制台的 `/api/blob` 读取图片和音频,新音频进入历史时尝试自动播放。
 - 关了 `asr.recording.transcript` 先投递的录音，识别出文字后记一条 `transcript` 记录(录音事件的游标和文字),向页面推 `transcript { cursor, text }`,页面把那条录音换成文字显示。
 - 页面发出的消息交给 bot 后,World 给桌宠页发 `said`(`via: 'chat'`、文字、图片数、事件游标),桌宠把它留在 Coo 旁边;撤回时发 `said-withdrawn`,桌宠关掉那条。
 - `pet_ask` 在页面上也能回答,回答后桌宠上的气泡关掉。页面还收到 Core 的运行阶段(`phase`)与暂停状态。

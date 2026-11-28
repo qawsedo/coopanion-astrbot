@@ -1,0 +1,12 @@
+{
+  "name": "cortico-provider-astrbot",
+  "version": "0.3.0",
+  "type": "module",
+  "description": "Media-capable provider for a shared AstrBot desktop conversation",
+  "license": "AGPL-3.0-or-later",
+  "engines": { "node": ">=22" },
+  "main": "./src/index.ts",
+  "cortico": { "kind": "provider", "api": 6, "describe": "describe.json" },
+  "files": ["src", "README.md", "CHANGELOG.md", "describe.json"],
+  "scripts": { "test": "vitest run", "typecheck": "tsc --noEmit -p tsconfig.json" }
+}

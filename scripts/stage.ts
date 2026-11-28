@@ -14,7 +14,7 @@
  *
  * Run: `pnpm run build:cortico`. Idempotent; the previous output is replaced.
  */
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -25,6 +25,17 @@ const OUT = join(ROOT, 'build', 'cortico');
 const WINDOW = join(ROOT, 'console');
 const WINDOW_OUT = join(ROOT, 'build', 'console');
 
+function removeTree(path: string): void {
+  if (!existsSync(path)) return;
+  const stat = lstatSync(path);
+  if (stat.isDirectory() && !stat.isSymbolicLink()) {
+    for (const name of readdirSync(path)) removeTree(join(path, name));
+    rmdirSync(path);
+  } else {
+    unlinkSync(path);
+  }
+}
+
 if (!existsSync(join(VENDOR, 'src', 'core'))) {
   console.error('vendor/cortico 是空的:先运行 git submodule update --init --recursive');
   process.exit(1);
@@ -32,7 +43,7 @@ if (!existsSync(join(VENDOR, 'src', 'core'))) {
 
 /** Paths under vendor/cortico that the app does not ship, relative, forward slashes. */
 const DROP = new Set([
-  '.git', '.github', 'node_modules', 'dist', 'tests', 'docs', 'scratch', 'deprecated', 'deployments', 'extensions',
+  '.git', '.github', '.claude', 'node_modules', 'dist', 'tests', 'docs', 'scratch', 'deprecated', 'deployments', 'extensions',
   'runtime', 'templates', 'patches', 'scripts', 'bin', 'CortiV-DataAnalysis', 'assets',
   'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'tsconfig.json', 'tsconfig.web.json', 'vitest.config.ts', 'start.bat', 'start.sh',
   'AGENTS.md', 'CLAUDE.md', 'CODE_OF_CONDUCT.md', 'CONTRIBUTING.md', 'SECURITY.md', '.env', '.gitignore', '.gitattributes',
@@ -42,7 +53,7 @@ const DROP = new Set([
 ]);
 
 const t0 = Date.now();
-rmSync(OUT, { recursive: true, force: true });
+removeTree(OUT);
 mkdirSync(OUT, { recursive: true });
 cpSync(VENDOR, OUT, {
   recursive: true,
@@ -70,7 +81,7 @@ writeFileSync(entry, [
 const cli = join(ROOT, 'node_modules', '@tailwindcss', 'cli', 'dist', 'index.mjs');
 const css = spawnSync(process.execPath, [cli, '-i', entry, '-o', join(OUT, 'dist', 'web', 'styles.css'), '--minify'], { cwd: OUT, stdio: 'inherit' });
 if (css.status !== 0) process.exit(css.status ?? 1);
-rmSync(entry);
+unlinkSync(entry);
 
 const pet = join(ROOT, 'packages', 'cortico-world-desktop-pet');
 const panel = spawnSync(process.execPath, [join(pet, 'scripts', 'build-webui.mjs')], { cwd: pet, stdio: 'inherit' });
@@ -78,7 +89,7 @@ if (panel.status !== 0) process.exit(panel.status ?? 1);
 
 const esbuild = await import('esbuild');
 const PANELS_OUT = join(ROOT, 'build', 'panels', 'coopanion');
-rmSync(PANELS_OUT, { recursive: true, force: true });
+removeTree(PANELS_OUT);
 await esbuild.build({
   entryPoints: [{ in: join(ROOT, 'core', 'webui', 'client.ts'), out: 'webui' }],
   outdir: PANELS_OUT,
@@ -92,10 +103,9 @@ await esbuild.build({
 });
 
 // the settings window: one ES module bundle (the CSS it imports becomes index.css), its stylesheet, the page.
-// The version and the build's channel (COOPANION_CHANNEL as scripts/pack.ts writes it into the app, github
-// by default) go in for the release check in the title bar.
+// The version and COOPANION_CHANNEL go in for the release check in the title bar.
 const { version } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { version: string };
-rmSync(WINDOW_OUT, { recursive: true, force: true });
+removeTree(WINDOW_OUT);
 mkdirSync(WINDOW_OUT, { recursive: true });
 await esbuild.build({
   entryPoints: [join(WINDOW, 'index.ts')],
@@ -110,7 +120,7 @@ await esbuild.build({
   jsx: 'automatic',
   define: {
     COOPANION_VERSION: JSON.stringify(version),
-    COOPANION_CHANNEL: JSON.stringify(process.env.COOPANION_CHANNEL === 'steam' ? 'steam' : 'github'),
+    COOPANION_CHANNEL: JSON.stringify(process.env.COOPANION_CHANNEL === 'steam' ? 'steam' : process.env.COOPANION_CHANNEL === 'gitee' ? 'gitee' : process.env.COOPANION_CHANNEL === 'github-custom' ? 'github-custom' : 'github'),
     'process.env.NODE_ENV': '"production"',
   },
   logLevel: 'warning',
@@ -126,6 +136,6 @@ writeFileSync(windowEntry, [
 ].join('\n'));
 const windowCss = spawnSync(process.execPath, [cli, '-i', windowEntry, '-o', join(WINDOW_OUT, 'styles.css'), '--minify'], { cwd: WINDOW_OUT, stdio: 'inherit' });
 if (windowCss.status !== 0) process.exit(windowCss.status ?? 1);
-rmSync(windowEntry);
+unlinkSync(windowEntry);
 
 console.log(`stage done in ${((Date.now() - t0) / 1000).toFixed(1)} s → ${relative(ROOT, OUT)}, ${relative(ROOT, WINDOW_OUT)}`);

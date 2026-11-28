@@ -131,6 +131,8 @@ These are the defaults from the app's [vendor table](packages/cortico-provider-c
 
 **ChatGPT** needs no key: choose it, press **Continue with ChatGPT** and sign in in the browser that opens. Coo then uses that account's ChatGPT plan. When the plan's usage limit is reached, Coo goes quiet and tries again every 5 minutes.
 
+**AstrBot desktop bridge** is available in builds that include `cortico-provider-astrbot`. Add an AstrBot connection with base URL `https://astrbot-desktop.axxdww.top/v1`, model `astrbot`, and the dedicated bridge token as its API key. Set the model and persona in the desktop AstrBot WebUI. Every desktop installation using this bridge shares its configured AstrBot conversation; changing the model in AstrBot keeps that session. The bridge sends typed messages and completed pet interactions as separate events, with system reminders in a separate context field. Images attached to the current typed message are uploaded to AstrBot; locally recognized speech is sent as text only. AstrBot image and audio replies appear in order in the Chat page, where audio attempts autoplay. Coopanion's existing local memory and conversation files remain in place.
+
 </details>
 
 ## Everyday use
@@ -246,7 +248,7 @@ If you quit the app while an extension is being installed or uninstalled, it wai
 
 ### Updates
 
-The Windows installer build and the AppImage download new versions in the background, and Coo asks whether to restart and update when one is ready. Choose **Later** and it installs when you quit. To stop automatic updates, turn off **Habits → General → Automatic updates**: Coopanion then stops checking and downloading, and an update that was already downloaded is not installed.
+The Windows installer build and the AppImage download new versions in the background, and Coo asks whether to restart and update when one is ready. Choose **Later** and it installs when you quit. GitHub-channel Windows installers download updates from this repository's GitHub Releases; the first installation is manual. The Gitee channel continues to use `astrbot-desktop.axxdww.top`. To stop automatic updates, turn off **Habits → General → Automatic updates**: Coopanion then stops checking and downloading, and an update that was already downloaded is not installed.
 
 On Windows, the installer verifies the new files before replacing the current version. If installation is interrupted, run the full installer again in the same folder to recover. Installation errors are recorded in `data\logs\installer.log`. If an update fails during quit after you choose **Later**, Coopanion shows the failed version and the log location the next time it starts.
 
@@ -255,10 +257,10 @@ The Mac version, the deb and the Windows portable version do not update themselv
 ## Cost and privacy
 
 - **Cost**: Coopanion is free. The model service you choose bills you for usage, which you can see on the Usage & cost page. DeepSeek, OpenAI, Anthropic, Gemini's paid tier and xAI have built-in prices, and amounts can be shown in another currency at the current exchange rate (or a built-in rate when it can't be fetched). When you sign in with ChatGPT, usage counts toward the plan and no cost is shown.
-- **Model requests** send your messages, attached images, interactions with Coo and screenshots taken during computer use to the model service you configure. With multimodal input enabled, Coo Pet Provider includes supported attachments in each request while they remain in context. This can resend earlier screenshots and recordings. If the service rejects the attachments, the provider retries once without them.
+- **Model requests** send your messages, attached images, interactions with Coo and screenshots taken during computer use to the model service you configure. The AstrBot desktop bridge uploads images attached to the current typed message and sends completed interactions as separate events, with system reminders as separate context. Locally recognized speech is sent as text; recordings are not forwarded. AstrBot media replies are held in Core memory for up to five minutes so the Chat page can render or play them.
 - **Local data** includes API keys, ChatGPT sign-in data, memory, chat history, settings and logs. Speech recognition runs locally by default. If you select a transcription service, it receives the audio for each sentence. With **Voice input → Send the recording** on, recordings sent to an audio-capable model are also saved in the local data folder.
 - **Anonymous usage statistics**: sent to `survey.palailab.org`. They contain the app version, an outline of the system and hardware, which model service and model you use, which extensions are installed, how often and how long you use the app, settings, where in the program a crash happened, and a randomly generated install ID; no conversations, screenshots, keys, error messages or files. Every field is listed in [docs/TELEMETRY.md](docs/TELEMETRY.md). Turn them off under **Habits → General → Usage statistics**.
-- **Other network access**: checking GitHub for new versions (the Windows installer build and the AppImage check at start and every 6 hours while automatic updates are on; the other builds check when the settings window opens); npm and the official extension index on GitHub for the extension market, and GitHub for votes and comments; ModelScope, falling back to Hugging Face, when downloading the speech model.
+- **Other network access**: checking this repository's GitHub Releases for GitHub-channel builds or `astrbot-desktop.axxdww.top` for Gitee-channel builds (the Windows installer build and the AppImage check at start and every 6 hours while automatic updates are on; the other builds check when the settings window opens); npm and the official extension index on GitHub for the extension market, and GitHub for votes and comments; ModelScope, falling back to Hugging Face, when downloading the speech model.
 
 ## Data and uninstalling
 

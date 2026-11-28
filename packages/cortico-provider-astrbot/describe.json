@@ -1,0 +1,6 @@
+{
+  "protocols": ["astrbot-bridge-v4"],
+  "auth": ["api-key"],
+  "local": false,
+  "input": ["text"]
+}

@@ -64,6 +64,8 @@ import { InstanceLockedError } from 'cortico/core/instance-lock.ts';
 import { CONSOLE } from 'cortico/worlds/console/definition.ts';
 import { desktopPetDefinition, figurePacks, type DesktopPetWorld, type PetDialogHandle } from 'cortico-world-desktop-pet';
 import COO, { CHATGPT, CHATGPT_PROVIDER, signedIn, usageLimited, vendorOf } from 'cortico-provider-coo';
+import ASTRBOT from 'cortico-provider-astrbot';
+import { AstrBotMediaHandoff, shareAstrBotMediaResource } from './astrbot-media.ts';
 import { appWebUiAsset, bundledWebUiAssets } from './bundled-panels.ts';
 import { followPetLook, refreshFigureSchemes } from './console-theme.ts';
 import { askForKey, guideDone, runGuide, type GuideDeps } from './guide.ts';
@@ -428,6 +430,7 @@ async function cormini() {
 }
 
 export async function main(): Promise<void> {
+  const astrbotMedia = new AstrBotMediaHandoff();
   let pet: DesktopPetWorld | null = null;
   /** Set once the bot exists; the pet's menu reads it only after the pet page connects. */
   let bus: WakeBus | null = null;
@@ -450,6 +453,7 @@ export async function main(): Promise<void> {
   /** Figure pack directories besides the data directory's `figures/`, from the main process (the Steam Workshop's, app/steam.cjs). */
   const packRoots = (process.env.COOPANION_PACK_ROOTS ?? '').split(delimiter).filter(Boolean);
   const DESKTOP_PET = desktopPetDefinition({
+    mediaHandoff: astrbotMedia,
     // `displayName` of the live config: a rename reaches the menu header, the chat page and computer use's question without a restart
     botName: () => config?.displayName ?? DISPLAY_NAME,
     packRoots: () => packRoots,
@@ -484,6 +488,12 @@ export async function main(): Promise<void> {
     onBotChange: () => (notice as NoticeWorld | null)?.acceptCurrent(),
     onSkin: (skin) => followPetLook(join(deploymentRoot(), DEPLOYMENT), skin, (pet as DesktopPetWorld | null)?.packs() ?? [], language()),
   });
+  const ASTRBOT_WITH_MEDIA = {
+    ...ASTRBOT,
+    create(name, entry, host) {
+      return ASTRBOT.create(name, entry, shareAstrBotMediaResource(host, astrbotMedia));
+    },
+  } satisfies typeof ASTRBOT;
   const home = deploymentRoot();
   // the system's language, as the Electron main process read it; Chinese when the Core runs without it
   const system = process.env.COOPANION_SYSTEM_LANGUAGE;
@@ -561,9 +571,9 @@ export async function main(): Promise<void> {
   // extension providers must be registered before endpoints are resolved
   const extensions = await loadExtensions(repoRoot(), {
     reserved: bundled.map((w) => w.id),
-    reservedProviders: [...providerModules.map((m) => m.id), COO.id, CHATGPT_PROVIDER.id],
+    reservedProviders: [...providerModules.map((m) => m.id), COO.id, CHATGPT_PROVIDER.id, ASTRBOT.id],
   });
-  registerProviderModules([COO, CHATGPT_PROVIDER, ...extensions.providers]);
+  registerProviderModules([COO, CHATGPT_PROVIDER, ASTRBOT_WITH_MEDIA, ...extensions.providers]);
   extensions.webUiAssets.push(...bundledWebUiAssets([
     { id: DESKTOP_PET.id, packageName: 'cortico-world-desktop-pet' },
   ]), ...appWebUiAsset(NOTICE_ID, join(APP_ROOT, 'build', 'panels', 'coopanion'), APP_VERSION));
@@ -646,8 +656,10 @@ export async function main(): Promise<void> {
     stopping = true;
     try {
       const [report] = await Promise.all([bot.shutdown(reason), stats.stop()]);
+      astrbotMedia.clear();
       process.exit(report.complete ? 0 : 1);
     } catch (error) {
+      astrbotMedia.clear();
       console.error(error);
       process.exit(1);
     }

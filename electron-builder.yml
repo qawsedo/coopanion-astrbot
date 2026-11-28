@@ -1,7 +1,7 @@
-# Packages build/app (assembled by scripts/pack.ts) into a per-user Windows installer, a
+# Packages a per-run build/app-* directory (assembled by scripts/pack.ts) into a per-user Windows installer, a
 # macOS disk image and zip, or a Linux AppImage and deb.
-# scripts/pack.ts runs electron-builder with build/app as the project directory, so relative paths here start
-# from build/app, and electron-builder takes the app's node_modules from build/app's npm install.
+# scripts/pack.ts runs electron-builder with that directory as the project directory, so relative paths here start
+# from it, and electron-builder takes the app's node_modules from its npm install.
 appId: ai.pal.coopanion
 productName: Coopanion
 copyright: Copyright © 2026 Pal-AI-Lab
@@ -10,7 +10,7 @@ electronVersion: 44.4.4
 electronLanguages: [en-US, zh-CN, zh-TW, ja, ko, fr, de, es-419, pt-BR, it, ru]
 directories:
   output: ../../dist
-  # electron-builder leaves the build resources directory out of the app; the default, build/app/build, holds the
+  # electron-builder leaves the build resources directory out of the app; the default, app-build, holds the
   # staged Cortico, the settings window and the panels
   buildResources: ../../installer
 # the Core child runs TypeScript sources through tsx and spawns esbuild, koffi, sherpa-onnx and pnpm: keep files unpacked
@@ -23,10 +23,6 @@ files:
 # where app/updater.cjs looks for releases; with --publish never this only writes latest.yml (latest-arm64.yml
 # for Windows on Arm, scripts/pack.ts) and latest-linux.yml next to the installers (and app-update.yml into the
 # app), which the release workflow uploads
-publish:
-  provider: github
-  owner: Pal-AI-Lab
-  repo: Coopanion
 win:
   # x64 or arm64, whichever scripts/pack.ts asks for
   target:

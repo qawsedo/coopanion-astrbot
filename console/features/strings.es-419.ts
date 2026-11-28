@@ -12,7 +12,7 @@ export const S: Partial<typeof en> = {
   updateDownloadingShort: (version: string) => `Descargando v${version}`,
   updateReadyShort: (version: string) => `v${version} lista`,
   updateFailedShort: (version: string) => `Descargar v${version}`,
-  repoHint: 'Abrir el proyecto Coopanion en GitHub',
+  repoHint: 'Abrir el proyecto Coopanion',
   update: (latest: string) => `Salió Coopanion ${latest}: descarga la actualización`,
   updateDownloading: (version: string) => `Coopanion ${version} se está descargando en segundo plano`,
   updateReady: (version: string) => `Coopanion ${version} ya se descargó y se instala al salir`,

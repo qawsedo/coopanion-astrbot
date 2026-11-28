@@ -1,5 +1,5 @@
 /**
- * Updates from the GitHub releases (electron-updater), where they can install themselves: the Windows
+ * Updates from the build channel's electron-updater feed, where they can install themselves: the Windows
  * installer and the Linux AppImage. A macOS build is signed ad hoc, which Squirrel.Mac refuses to
  * install, and a deb belongs to the package manager; there the settings window's version line links
  * to a newer release.
@@ -15,6 +15,8 @@ const { createWriteStream, mkdirSync } = require('node:fs');
 const { dirname, join } = require('node:path');
 
 const RELEASES_URL = 'https://github.com/Pal-AI-Lab/Coopanion/releases/latest';
+const GITEE_RELEASES_URL = 'https://gitee.com/y-l-w/astrbot-coopanion/releases';
+const CUSTOM_GITHUB_RELEASES_URL = 'https://github.com/a-lab-lab/coopanion-astrbot/releases/latest';
 /** Releases come out at most a few times a day; a run left open for days still hears of them the same day. */
 const CHECK_EVERY_MS = 6 * 3600_000;
 
@@ -30,6 +32,9 @@ function canUpdate() {
  */
 function startUpdater({ logDir, tell, enabled }) {
   const { autoUpdater } = require('electron-updater');
+  if (require('../package.json').coopanion?.channel === 'gitee') autoUpdater.setFeedURL({
+    provider: 'generic', url: 'https://astrbot-desktop.axxdww.top/coopanion-updates/',
+  });
   mkdirSync(logDir, { recursive: true });
   const log = createWriteStream(join(logDir, 'updater.log'), { flags: 'a' });
   const line = (level) => (...args) => log.write(`${new Date().toISOString()} ${level} ${args.map(String).join(' ')}\n`);
@@ -125,4 +130,8 @@ function manageUpdates(autoUpdater, { tell, enabled: initial }) {
   };
 }
 
-module.exports = { canUpdate, startUpdater, manageUpdates, CHECK_EVERY_MS, RELEASES_URL };
+function releasesUrl(channel) {
+  return channel === 'gitee' ? GITEE_RELEASES_URL : channel === 'github-custom' ? CUSTOM_GITHUB_RELEASES_URL : RELEASES_URL;
+}
+
+module.exports = { canUpdate, startUpdater, manageUpdates, CHECK_EVERY_MS, RELEASES_URL, GITEE_RELEASES_URL, CUSTOM_GITHUB_RELEASES_URL, releasesUrl };

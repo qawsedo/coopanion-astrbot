@@ -1,0 +1,7 @@
+{
+  "host": {"description": "监听地址；桌面端 AstrBot 在 Docker 网络中由 Caddy 访问时使用 0.0.0.0", "type": "string", "default": "0.0.0.0"},
+  "port": {"description": "监听端口", "type": "int", "default": 6198},
+  "access_token": {"description": "桌面端与 AstrBot 插件之间的专用访问令牌，长度为 32 至 512 个非空格 ASCII 字符。", "type": "string", "default": "", "hint": "请在本地生成随机密钥并妥善保管", "secret": true},
+  "shared_session_id": {"description": "所有桌面端共用的会话 UUID；更换模型和电脑时保持不变。", "type": "string", "default": ""},
+  "provider_id": {"description": "可选的 AstrBot 对话提供商 ID；留空时使用默认提供商", "type": "string", "default": ""}
+}

@@ -1,0 +1,21 @@
+services:
+  astrbot-desktop:
+    image: astrbot:v4.29.4-upload256
+    container_name: astrbot-desktop
+    restart: unless-stopped
+    mem_limit: 512m
+    memswap_limit: 768m
+    cpus: 0.75
+    environment:
+      TZ: Asia/Shanghai
+    volumes:
+      - ./data:/AstrBot/data
+    networks:
+      cms:
+        aliases:
+          - astrbot-desktop
+
+networks:
+  cms:
+    external: true
+    name: vps-cms_default

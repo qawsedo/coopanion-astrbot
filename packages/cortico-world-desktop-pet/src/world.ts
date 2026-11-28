@@ -52,6 +52,7 @@ import { joinSpeech, looksHallucinated } from './asr/result.ts';
 import { toSimplified } from './asr/simplify.ts';
 import { estimateSeconds, parseActions, parseScript, vocabChange, vocabTable, type VocabWord } from './script.ts';
 import { ActivityGroup, ChatSockets, SELF_TYPE, chatHistory, chatItem, chatRefs, type ChatFigure } from './chat.ts';
+import { escapeDesktopMessage } from './event-text.ts';
 import { ASK_OPTION_MAX, petToolDecls } from './tools.ts';
 import { COO, figurePacks, lookOf, modelName, nameIn, packFor, type FigurePack, type MoveTarget, type PackProblem, type PackScan } from './packs.ts';
 import { moveChange, moveTable, readMove } from './moves.ts';
@@ -239,6 +240,7 @@ export interface DesktopPetWorldOptions {
   persist: (patch: DeepPartial<DesktopPetConfigSection>) => void;
   runtimesRoot: () => string;
   modelsDir: () => string;
+  mediaHandoff?: { get(handle: string): { bytes: Uint8Array; mime: string; name?: string } | null };
   /** Downloads; tests pass a local stand-in. */
   fetchImpl?: typeof fetch;
   /** Loads sherpa-onnx; tests pass a fake recognizer. */
@@ -454,8 +456,6 @@ export class DesktopPetWorld implements World {
   private readonly portraits = new Map<string, (portrait: Portrait) => void>();
   private ask: PendingAsk | null = null;
   private touch: TouchBatch | null = null;
-  /** A touch has woken the bot and no turn has ended since; touches until then wait for the next wake. */
-  private touchWoke = false;
   /** The New Year event reached the bot in this turn and the fireworks are not lit yet. */
   private fireworksOffered = false;
   private holidayTimer: NodeJS.Timeout | null = null;
@@ -809,7 +809,6 @@ export class DesktopPetWorld implements World {
     this.packTimer = null;
     if (this.touch) clearTimeout(this.touch.timer);
     this.touch = null;
-    this.touchWoke = false;
     this.keyWatcher?.stop();
     this.keyWatcher = null;
     this.holdPreRoll.length = 0;
@@ -843,7 +842,6 @@ export class DesktopPetWorld implements World {
   }
 
   onTurnEnded(): void {
-    this.touchWoke = false;
     this.fireworksOffered = false;
     this.cua.onTurnEnded();
   }
@@ -950,7 +948,7 @@ export class DesktopPetWorld implements World {
         if (!images.ok) { this.chat.send(socket, { t: 'rejected', id, reason: images.reason }); return; }
         if (!text && images.blobs.length === 0) return;
         if (!host) { this.chat.send(socket, { t: 'rejected', id, reason: s.offline }); return; }
-        const e = await this.push('desktop-pet.message', 'desktop-pet.chat', this.t.typed(this.userName, text), 'preempt',
+        const e = await this.push('desktop-pet.message', 'desktop-pet.chat', this.t.typed(this.userName, escapeDesktopMessage(text)), 'preempt',
           { meta: { via: 'chat', text }, ...(images.blobs.length ? { blobs: images.blobs } : {}) });
         this.chat.send(socket, e ? { t: 'sent', id, cursor: e.cursor } : { t: 'rejected', id, reason: s.notSent });
         // the pet shows it beside Coo, as it shows what is typed or said there
@@ -1329,7 +1327,7 @@ export class DesktopPetWorld implements World {
         const images = parseChatImages(msg.images, this.userName, petText(this.appLanguage).chat, this.t);
         if (!images.ok) { this.log?.warn(`打字框发来的图片没有收下:${images.reason}`); return; }
         if (!text && images.blobs.length === 0) return;
-        void this.push('desktop-pet.message', 'desktop-pet.text', this.t.typed(this.userName, text), 'preempt',
+        void this.push('desktop-pet.message', 'desktop-pet.text', this.t.typed(this.userName, escapeDesktopMessage(text)), 'preempt',
           { meta: { via: 'bubble', text }, ...(images.blobs.length ? { blobs: images.blobs } : {}) });
         return;
       }
@@ -1578,9 +1576,8 @@ export class DesktopPetWorld implements World {
       case 'crash': text = m.crashed; break;
       default: return;
     }
-    const wakes = !this.touchWoke && touchWakes(this.cfg.touch, t.kind);
-    if (wakes) this.touchWoke = true;
-    void this.push('desktop-pet.touch', 'desktop-pet.touch', m.touch(text), wakes ? 'debounce' : 'piggyback',
+    const wakes = touchWakes(this.cfg.touch, t.kind);
+    void this.push('desktop-pet.touch', 'desktop-pet.touch', m.touch(text, t.count), wakes ? 'debounce' : 'piggyback',
       { meta: { touch: { kind: t.kind, count: t.count, woke: t.woke, crashed: t.crashed } } });
   }
 
@@ -2177,7 +2174,7 @@ export class DesktopPetWorld implements World {
       if (text) {
         this.counts.delivered++;
         if (this.audioDisplay === batch) this.server.sendPet({ t: 'listen', phase: 'heard', text });
-        void this.push('desktop-pet.speech', 'desktop-pet.voice', this.t.heard(this.userName, text), batch.trigger, { meta: { text } });
+        void this.push('desktop-pet.speech', 'desktop-pet.voice', this.t.heard(this.userName, escapeDesktopMessage(text)), batch.trigger, { meta: { text } });
       } else {
         const error = this.ui.voice.recordingUnavailable;
         this.remember({ text: this.ui.voice.failedLine(error), at: Date.now(), ms: 0, dropped: true });
@@ -2272,7 +2269,7 @@ export class DesktopPetWorld implements World {
       const transcript = this.cfg.asr.recording.transcript;
       const blobs = this.recording(transcript);
       // the recognized text is left out only while the recording goes in its place
-      const heard = blobs.length && !transcript ? this.t.heardRecorded(this.userName) : this.t.heard(this.userName, text);
+      const heard = blobs.length && !transcript ? this.t.heardRecorded(this.userName) : this.t.heard(this.userName, escapeDesktopMessage(text));
       void this.push('desktop-pet.speech', 'desktop-pet.voice', heard, trigger, { meta: { text }, ...(blobs.length ? { blobs } : {}) });
       return;
     }
@@ -2326,17 +2323,25 @@ export class DesktopPetWorld implements World {
   }
 
   private async say(args: Record<string, unknown>): Promise<ToolOutcome> {
-    const script = typeof args.script === 'string' ? args.script : '';
-    const shown = this.shownImages(args.images);
+    const content = args.content === undefined ? null : this.shownContent(args.content);
+    if (content && !content.ok) return { text: content.reason, failed: true };
+    if (content && args.images !== undefined) return { text: '[pet_say not run] Use either content blocks or images, not both.', failed: true };
+    const script = content?.ok ? content.script : typeof args.script === 'string' ? args.script : '';
+    const shown = content?.ok ? { ok: true as const, blobs: content.blobs, imageCount: content.imageCount }
+      : this.shownImages(args.images);
     if (!shown.ok) return { text: shown.reason, failed: true };
-    const { beats, dropped } = parseScript(script, this.vocab());
+    const parsed = content?.ok ? { beats: content.beats, dropped: content.dropped }
+      : parseScript(script, this.vocab());
+    const { beats, dropped } = parsed;
     const spoken = beats.some((b) => b.text || b.actions.length || b.anchors.length);
     if (!spoken && shown.blobs.length === 0) return { text: this.t.sayEmpty, failed: true };
     const id = nextId('s');
     if (spoken && !this.server.sendPet({ t: 'say', id, beats })) return this.notConnected('pet_say');
     void this.closeActivity();
-    void this.record({ kind: 'say', beats: beats.map((b) => ({ text: b.text, ...moodOf(b.actions, this.vocab()) })) }, beats.map((b) => b.text).join(''), shown.blobs);
-    if (!spoken) return { text: this.t.imagesShown(shown.blobs.length, this.chat.size > 0) };
+    const storedBeats = beats.map((b) => ({ text: b.text, ...moodOf(b.actions, this.vocab()) }));
+    const orderedContent = content?.ok ? content.content : undefined;
+    void this.record({ kind: 'say', beats: storedBeats, ...(orderedContent ? { content: orderedContent } : {}) }, beats.map((b) => b.text).join(''), shown.blobs);
+    if (!spoken) return { text: this.t.imagesShown(shown.imageCount, this.chat.size > 0) };
     const now = Date.now();
     const selfSec = estimateSeconds(beats, this.cfg.window.bubbleSpeed, this.cfg.speech.enabled ? speechTextSteps : undefined, this.cfg.window.sayBubbleHoldSec);
     this.sayEnds = this.sayEnds.filter((l) => l.at > now);
@@ -2345,15 +2350,53 @@ export class DesktopPetWorld implements World {
     this.sayEnds.push({ id, at: free + selfSec * 1000 });
     const replaced = this.ask?.question ?? null;
     if (this.ask) this.setAsk(null);
-    return { text: this.t.sayReceipt({ waitSec, selfSec, chatOpen: this.chat.size > 0, replaced, dropped, images: shown.blobs.length }) };
+    return { text: this.t.sayReceipt({ waitSec, selfSec, chatOpen: this.chat.size > 0, replaced, dropped, images: shown.imageCount }) };
+  }
+
+  private shownContent(raw: unknown): { ok: true; script: string; beats: ReturnType<typeof parseScript>['beats']; dropped: string[]; blobs: BlobInput[]; content: Array<Record<string, unknown>>; imageCount: number } | { ok: false; reason: string } {
+    if (!Array.isArray(raw) || raw.length > 32) return { ok: false, reason: '[pet_say not run] content must be an array of at most 32 blocks.' };
+    const beats: ReturnType<typeof parseScript>['beats'] = [];
+    const dropped: string[] = [];
+    const blobs: BlobInput[] = [];
+    const content: Array<Record<string, unknown>> = [];
+    const scripts: string[] = [];
+    let imageCount = 0;
+    let mediaCount = 0;
+    for (const [index, value] of raw.entries()) {
+      const block = (value ?? {}) as { type?: unknown; text?: unknown; handle?: unknown; mimeType?: unknown };
+      if (block.type === 'text') {
+        if (typeof block.text !== 'string') return { ok: false, reason: `[pet_say not run] Text block ${index + 1} is invalid.` };
+        scripts.push(block.text);
+        const parsed = parseScript(block.text, this.vocab());
+        dropped.push(...parsed.dropped);
+        for (const beat of parsed.beats) {
+          beats.push(beat);
+          if (beat.text) content.push({ type: 'text', text: beat.text, ...moodOf(beat.actions, this.vocab()) });
+        }
+        continue;
+      }
+      if ((block.type !== 'image' && block.type !== 'audio') || typeof block.handle !== 'string' || typeof block.mimeType !== 'string')
+        return { ok: false, reason: `[pet_say not run] Media block ${index + 1} is invalid.` };
+      if (++mediaCount > IMAGES_MAX) return { ok: false, reason: `[pet_say not run] content takes at most ${IMAGES_MAX} media blocks.` };
+      const got = this.opts.mediaHandoff?.get(block.handle);
+      if (!got) return { ok: false, reason: `[pet_say not run] No attachment ${block.handle}.` };
+      const supported = block.type === 'image' ? IMAGE_MIMES.has(got.mime) : ['audio/wav', 'audio/mpeg', 'audio/ogg', 'audio/webm', 'audio/mp4'].includes(got.mime);
+      if (!supported || got.mime !== block.mimeType)
+        return { ok: false, reason: `[pet_say not run] ${block.handle} is ${got.mime}, not ${block.mimeType}.` };
+      const blobIndex = blobs.length;
+      const label = block.type === 'image' ? this.t.shownImage(++imageCount, raw.length) : '[voice reply attached]';
+      blobs.push({ bytes: got.bytes, mime: got.mime, ...(got.name ? { name: got.name } : {}), fallbackText: label });
+      content.push({ type: block.type, blobIndex, mimeType: got.mime });
+    }
+    return { ok: true, script: scripts.join(''), beats, dropped, blobs, content, imageCount };
   }
 
   /**
    * The images of a `pet_say`: each handle is read through the host and attached again as bytes,
    * so the stored line keeps the picture it showed after a Memory file changes.
    */
-  private shownImages(raw: unknown): { ok: true; blobs: BlobInput[] } | { ok: false; reason: string } {
-    if (raw === undefined) return { ok: true, blobs: [] };
+  private shownImages(raw: unknown): { ok: true; blobs: BlobInput[]; imageCount: number } | { ok: false; reason: string } {
+    if (raw === undefined) return { ok: true, blobs: [], imageCount: 0 };
     if (!Array.isArray(raw) || raw.some((h) => typeof h !== 'string')) return { ok: false, reason: this.t.imagesNotHandles };
     if (raw.length > IMAGES_MAX) return { ok: false, reason: this.t.tooManyImages(IMAGES_MAX) };
     const blobs: BlobInput[] = [];
@@ -2363,7 +2406,7 @@ export class DesktopPetWorld implements World {
       if (!got.mime.startsWith('image/')) return { ok: false, reason: this.t.imageNotImage(handle, got.mime) };
       blobs.push({ bytes: got.bytes, mime: got.mime, fallbackText: this.t.shownImage(i + 1, raw.length) });
     }
-    return { ok: true, blobs };
+    return { ok: true, blobs, imageCount: blobs.length };
   }
 
   private async askUser(args: Record<string, unknown>): Promise<ToolOutcome> {

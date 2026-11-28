@@ -1,10 +1,10 @@
 /**
- * Assembles `build/app/`, the directory electron-builder packages, then runs electron-builder.
+ * Assembles a per-run `build/app-*` directory for electron-builder, then runs electron-builder.
  *
  * The workspace's pnpm layout (symlinked packages) is not what an installed app should carry, so
  * the app directory is built flat: the app code, the release notes, the staged Cortico copy, a `package.json` with
  * only the runtime dependencies installed by npm, and the workspace packages (`WORKSPACE`) copied into
- * `node_modules/` as real directories. electron-builder runs with `build/app` as its project directory: its
+ * `node_modules/` as real directories. electron-builder runs with this directory as its project directory: its
  * `package-lock.json` makes electron-builder list the shipped node_modules with npm there, instead of taking the
  * pnpm workspace's, which hold the native packages of the build machine's architecture only. After packing, the
  * packed app must hold the target architecture's native packages (`NATIVE`), or the build fails.
@@ -33,7 +33,7 @@ import { fileURLToPath } from 'node:url';
 import { unzipSync } from 'fflate';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
-const OUT = join(ROOT, 'build', 'app');
+const OUT = join(ROOT, 'build', `app-${Date.now()}-${process.pid}`);
 const run = (cmd: string, args: string[], cwd: string) => {
   const r = spawnSync(cmd, args, { cwd, stdio: 'inherit', shell: process.platform === 'win32' });
   if (r.status !== 0) process.exit(r.status ?? 1);
@@ -41,6 +41,8 @@ const run = (cmd: string, args: string[], cwd: string) => {
 
 const ARCH = process.env.PACK_ARCH || process.arch;
 const STEAM = process.env.COOPANION_CHANNEL === 'steam';
+const GITEE = process.env.COOPANION_CHANNEL === 'gitee';
+const CUSTOM_GITHUB = process.env.COOPANION_CHANNEL === 'github-custom';
 const STEAM_APP_ID = Number(process.env.STEAM_APP_ID);
 if (STEAM && !(Number.isInteger(STEAM_APP_ID) && STEAM_APP_ID > 0)) {
   console.error('COOPANION_CHANNEL=steam 需要 STEAM_APP_ID(Steamworks 后台的 App ID)');
@@ -60,7 +62,7 @@ if (PORTABLE && process.platform !== 'win32') {
   process.exit(1);
 }
 const rootPkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as Record<string, unknown> & { version: string };
-const WORKSPACE = ['cortico-world-desktop-pet', 'cortico-provider-coo'];
+const WORKSPACE = ['cortico-world-desktop-pet', 'cortico-provider-coo', 'cortico-provider-astrbot'];
 /**
  * Runtime dependencies: Core (express, ws, undici for the per-host system proxy), the TypeScript loader, pnpm for extension installs, the updater
  * (app/updater.cjs, not in the portable build) or for Steam steamworks.js (app/steam.cjs), and the workspace packages' own.
@@ -132,10 +134,10 @@ const skip = (base: string) => (src: string) => {
 
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
-cpSync(join(ROOT, 'app'), join(OUT, 'app'), { recursive: true });
-cpSync(join(ROOT, 'core'), join(OUT, 'core'), { recursive: true });
+cpSync(join(ROOT, 'app'), join(OUT, 'app'), { recursive: true, filter: () => true });
+cpSync(join(ROOT, 'core'), join(OUT, 'core'), { recursive: true, filter: () => true });
 // the coopanion World (core/notice.ts) tells Coo these after an update
-cpSync(join(ROOT, 'docs', 'releases'), join(OUT, 'docs', 'releases'), { recursive: true });
+cpSync(join(ROOT, 'docs', 'releases'), join(OUT, 'docs', 'releases'), { recursive: true, filter: () => true });
 cpSync(join(ROOT, 'build', 'cortico'), join(OUT, 'build', 'cortico'), { recursive: true, filter: (src) => !src.endsWith('.map') && skip(join(ROOT, 'build', 'cortico'))(src) });
 // the settings window (app/main.cjs serves it)
 cpSync(join(ROOT, 'build', 'console'), join(OUT, 'build', 'console'), { recursive: true, filter: (src) => !src.endsWith('.map') });
@@ -146,7 +148,7 @@ writeFileSync(join(OUT, 'package.json'), JSON.stringify({
   license: rootPkg.license, author: rootPkg.author, homepage: rootPkg.homepage, type: 'module', main: 'app/main.cjs',
   dependencies: DEPS,
   optionalDependencies: OPTIONAL_DEPS,
-  coopanion: STEAM ? { channel: 'steam', steamAppId: STEAM_APP_ID } : { channel: PORTABLE ? 'portable' : 'github' },
+  coopanion: STEAM ? { channel: 'steam', steamAppId: STEAM_APP_ID } : { channel: PORTABLE ? 'portable' : GITEE ? 'gitee' : CUSTOM_GITHUB ? 'github-custom' : 'github' },
 }, null, 2));
 run('npm', ['install', '--omit=dev', '--no-audit', '--no-fund', '--loglevel=error', `--os=${process.platform}`, `--cpu=${ARCH}`], OUT);
 if (STEAM) {
@@ -174,13 +176,17 @@ const target = process.platform === 'darwin' ? '--mac' : process.platform === 'l
  */
 const WIN_ARM64 = process.platform === 'win32' && ARCH === 'arm64'
   ? [`-c.nsis.artifactName=Coopanion-Setup-${rootPkg.version}-arm64.exe`, '-c.publish.channel=latest-arm64'] : [];
+const PUBLISH_CONFIG = STEAM || PORTABLE ? [] : GITEE
+  ? ['-c.publish.provider=generic', '-c.publish.url=https://astrbot-desktop.axxdww.top/coopanion-updates/']
+  : CUSTOM_GITHUB ? ['-c.publish.provider=github', '-c.publish.owner=a-lab-lab', '-c.publish.repo=coopanion-astrbot']
+    : ['-c.publish.provider=github', '-c.publish.owner=Pal-AI-Lab', '-c.publish.repo=Coopanion'];
 /**
  * 7za compresses Arm64 executables through its ARM64 filter, which the installer's unpacker (nsis7z.dll) does not
  * know: it leaves those files out, and the install directory has no Coopanion.exe and no DLL. BCJ is a filter it
  * decodes. Only the installer's package is a 7z; the portable zip is not affected.
  */
 if (WIN_ARM64.length) process.env.ELECTRON_BUILDER_7Z_FILTER = 'BCJ';
-run(join(ROOT, 'node_modules', '.bin', process.platform === 'win32' ? 'electron-builder.cmd' : 'electron-builder'), [target, ...PORTABLE ? ['zip'] : [], `--${ARCH}`, ...STEAM ? ['--dir'] : [], '--publish', 'never', '--projectDir', OUT, '--config', join(ROOT, 'electron-builder.yml'), ...WIN_ARM64, ...process.argv.slice(2)], ROOT);
+run(join(ROOT, 'node_modules', '.bin', process.platform === 'win32' ? 'electron-builder.cmd' : 'electron-builder'), [target, ...PORTABLE ? ['zip'] : [], `--${ARCH}`, ...STEAM ? ['--dir'] : [], '--publish', 'never', '--projectDir', OUT, '--config', join(ROOT, 'electron-builder.yml'), ...WIN_ARM64, ...PUBLISH_CONFIG, ...process.argv.slice(2)], ROOT);
 
 /** The native packages the Core loads, for the target platform and architecture: esbuild (tsx), koffi (computer use), sherpa-onnx (speech). */
 const NATIVE = [`@esbuild/${process.platform}-${ARCH}`, `@koromix/koffi-${process.platform}-${ARCH}`, `sherpa-onnx-${process.platform === 'win32' ? 'win' : process.platform}-${ARCH}`];

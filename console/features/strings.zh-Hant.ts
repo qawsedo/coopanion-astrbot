@@ -12,7 +12,7 @@ export const S: Partial<typeof en> = {
   updateDownloadingShort: (version: string) => `正在下載 v${version}`,
   updateReadyShort: (version: string) => `v${version} 已就緒`,
   updateFailedShort: (version: string) => `下載 v${version}`,
-  repoHint: '在 GitHub 上開啟 Coopanion 專案',
+  repoHint: '開啟 Coopanion 專案',
   update: (latest: string) => `Coopanion ${latest} 已發布，點這裡下載更新`,
   updateDownloading: (version: string) => `Coopanion ${version} 正在背景下載`,
   updateReady: (version: string) => `Coopanion ${version} 已下載，結束時自動安裝`,

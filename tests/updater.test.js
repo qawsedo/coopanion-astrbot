@@ -9,7 +9,7 @@ const require = createRequire(import.meta.url);
 const { AppUpdater } = require('electron-updater/out/AppUpdater.js');
 const updaterRequire = createRequire(require.resolve('electron-updater'));
 const { CancellationError } = updaterRequire('builder-util-runtime');
-const { manageUpdates, CHECK_EVERY_MS } = require('../app/updater.cjs');
+const { manageUpdates, CHECK_EVERY_MS, releasesUrl } = require('../app/updater.cjs');
 
 const deferred = () => {
   let resolve, reject;
@@ -75,6 +75,12 @@ const start = (enabled = AUTO_UPDATE_DEFAULT) => {
 };
 
 describe('automatic updates', () => {
+  it('uses the release page for the selected source channel', () => {
+    expect(releasesUrl('gitee')).toBe('https://gitee.com/y-l-w/astrbot-coopanion/releases');
+    expect(releasesUrl('github')).toBe('https://github.com/Pal-AI-Lab/Coopanion/releases/latest');
+    expect(releasesUrl('github-custom')).toBe('https://github.com/a-lab-lab/coopanion-astrbot/releases/latest');
+  });
+
   it('downloads by default and installs once on quit, preserving the restart choice', async () => {
     const run = start();
     await expect.poll(() => run.hasUpdate()).toBe(true);

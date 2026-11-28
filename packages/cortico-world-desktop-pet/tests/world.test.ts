@@ -391,11 +391,11 @@ describe('with a pet page', () => {
     cleanup.push(() => page.close());
     for (let i = 0; i < 3; i++) page.send({ t: 'touch', kind: 'poke' });
     await expect.poll(() => host.events.length, { timeout: 6000 }).toBe(1);
-    expect(host.events[0]).toMatchObject({ type: 'desktop-pet.touch', text: '[touch] 伙伴戳了你 3 下' });
+    expect(host.events[0]).toMatchObject({ type: 'desktop-pet.touch', text: '[touch] [count=3] 伙伴戳了你 3 下' });
     expect(host.pushOpts[0]).toEqual({ trigger: 'debounce' });
   });
 
-  it('petting and a drop wait for the next wake; a poke wakes once until a turn ends', async () => {
+  it('wakes for each completed configured interaction while ignoring grab', async () => {
     const { world, host } = await mounted();
     const page = await FakePage.open(origin(world));
     cleanup.push(() => page.close());
@@ -409,7 +409,7 @@ describe('with a pet page', () => {
     world.onTurnEnded();
     page.send({ t: 'touch', kind: 'poke' });
     await expect.poll(() => host.events.length, { timeout: 6000 }).toBe(5);
-    expect(host.pushOpts.map((o) => o?.trigger)).toEqual(['piggyback', 'piggyback', 'debounce', 'piggyback', 'debounce']);
+    expect(host.pushOpts.map((o) => o?.trigger)).toEqual(Array(5).fill({ trigger: 'debounce' }).map((o) => o.trigger));
   });
 
   it('reports a throw that ends in a crash as one event', async () => {
@@ -420,7 +420,7 @@ describe('with a pet page', () => {
     page.send({ t: 'touch', kind: 'throw', x: 300 });
     page.send({ t: 'touch', kind: 'crash' });
     await expect.poll(() => host.events.length, { timeout: 6000 }).toBe(1);
-    expect(host.events[0].text).toBe('[touch] 伙伴把你拎起来甩了出去,你重重落地,摔晕了一会儿');
+    expect(host.events[0].text).toBe('[touch] [count=1] 伙伴把你拎起来甩了出去,你重重落地,摔晕了一会儿');
   });
 
   it('sends no touch events when touch reporting is off', async () => {
@@ -933,6 +933,59 @@ describe('chat page', () => {
     const say = (chat.last('init')!.items as Array<{ kind: string; images?: Array<{ ref: string }> }>).find((i) => i.kind === 'say')!;
     expect(say.images!.map((i) => i.ref)).toEqual(refs);
     expect(refs.map((r) => Buffer.from(host.blob(r)!.bytes).toString())).toEqual(['cat-before', 'screen']);
+  });
+
+  it('pet_say records mixed text and media blocks in their original order', async () => {
+    const image = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 1]);
+    const audio = new Uint8Array([82, 73, 70, 70, 4, 0, 0, 0, 87, 65, 86, 69, 1]);
+    const items = new Map([
+      ['image-handle', { bytes: image, mime: 'image/png' }],
+      ['audio-handle', { bytes: audio, mime: 'audio/wav' }],
+    ]);
+    const mediaHandoff = { get: (handle: string) => items.get(handle as 'image-handle' | 'audio-handle') ?? null };
+    const { world, host } = await mounted(undefined, { mediaHandoff });
+    const page = await FakePage.open(origin(world));
+    cleanup.push(() => page.close());
+    const out = await tool(world, 'pet_say').handler({
+      script: '前后',
+      content: [
+        { type: 'text', text: '前' },
+        { type: 'image', handle: 'image-handle', mimeType: 'image/png' },
+        { type: 'text', text: '😮' },
+        { type: 'audio', handle: 'audio-handle', mimeType: 'audio/wav' },
+        { type: 'text', text: '后' },
+      ],
+    }, ctx);
+    expect(out).not.toMatchObject({ failed: true });
+    await expect.poll(() => host.stored.length).toBe(1);
+    const event = host.stored[0]!;
+    expect((event.meta as { content: unknown[] }).content).toEqual([
+      { type: 'text', text: '前' },
+      { type: 'image', blobIndex: 0, mimeType: 'image/png' },
+      { type: 'text', text: '😮' },
+      { type: 'audio', blobIndex: 1, mimeType: 'audio/wav' },
+      { type: 'text', text: '后' },
+    ]);
+    expect(event.blobs?.map((blob) => blob.mime)).toEqual(['image/png', 'audio/wav']);
+    expect(chatItem(event)).toMatchObject({ kind: 'say', content: [
+      { type: 'text', text: '前' }, { type: 'image', mime: 'image/png' },
+      { type: 'text', text: '😮' }, { type: 'audio', mime: 'audio/wav' }, { type: 'text', text: '后' },
+    ] });
+    await world.stop();
+  });
+
+  it('pet_say rejects an unknown media handle without recording any part of the message', async () => {
+    let reads = 0;
+    const mediaHandoff = { get: () => { reads++; return null; } };
+    const { world, host } = await mounted(undefined, { mediaHandoff });
+    const out = await tool(world, 'pet_say').handler({ script: 'hello', content: [
+      { type: 'text', text: 'hello' }, { type: 'image', handle: 'expired', mimeType: 'image/png' },
+    ] }, ctx);
+    expect(out).toMatchObject({ failed: true });
+    expect(reads).toBe(1);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(host.stored).toHaveLength(0);
+    await world.stop();
   });
 
   it('pet_say with only images needs no pet window; an unreadable or non-image handle stores nothing', async () => {

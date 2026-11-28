@@ -2,7 +2,7 @@ name: release
 
 # Pushing a tag v<version> builds the Windows installer and portable zip (x64 and Arm, both built on the x64 runner),
 # the macOS downloads (Apple silicon and Intel, both built on the Apple silicon runner) and the Linux AppImage and deb,
-# and attaches them to that tag's release. The Windows on Arm build is started once on an Arm runner before anything
+# and attaches them to that tag's release in a-lab-lab/coopanion-astrbot. The Windows on Arm build is started once on an Arm runner before anything
 # is published. The portable zips are updated by hand, so they stay out of latest.yml and latest-arm64.yml.
 # Once the repository has the Steam variable and secrets (docs/STEAM.md), the same tag also builds the Steam
 # version for Windows and uploads it to the Steam branch `staging`; it goes to everyone when set live in Steamworks.
@@ -57,7 +57,7 @@ jobs:
       - run: pnpm run build:installer
         env:
           PACK_ARCH: ${{ matrix.arch }}
-          COOPANION_CHANNEL: ${{ matrix.channel }}
+          COOPANION_CHANNEL: ${{ matrix.channel || 'github-custom' }}
           # no Developer ID: the macOS build is signed ad hoc (electron-builder.yml)
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       - name: Collect installers
@@ -67,7 +67,7 @@ jobs:
           cp ${{ matrix.files }} release-artifacts/
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: installers-${{ matrix.os }}-${{ matrix.arch }}-${{ matrix.channel || 'github' }}
+          name: installers-${{ matrix.os }}-${{ matrix.arch }}-${{ matrix.channel || 'github-custom' }}
           path: release-artifacts/*
           if-no-files-found: error
 

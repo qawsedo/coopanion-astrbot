@@ -33,13 +33,17 @@ export interface ChatFigure { kind: 'figure' | 'dress' | 'failed'; name: Record<
 /** One beat of a `pet_say`: its text and the first expression played in it, by its id and its name in each language. */
 export interface SayBeat { text: string; mood?: Record<string, string> }
 
+export type SayContentBlock =
+  | { type: 'text'; text: string; mood?: Record<string, string> }
+  | { type: 'image' | 'audio'; ref: string; mime: string; name?: string };
+
 export type ChatItem =
   | { kind: 'user'; cursor: number; ts: string; via: 'chat' | 'bubble' | 'voice'; text: string; images?: WireImage[]; at?: number }
   | { kind: 'answer'; cursor: number; ts: string; askId: string; index?: number; text?: string; dismissed?: true }
   /** `text` for touches stored before they were stored as `touch`. */
   | { kind: 'touch'; cursor: number; ts: string; touch?: ChatTouch; text?: string }
   | { kind: 'figure'; cursor: number; ts: string; figure: ChatFigure }
-  | { kind: 'say'; cursor: number; ts: string; beats: SayBeat[]; images?: WireImage[] }
+  | { kind: 'say'; cursor: number; ts: string; beats: SayBeat[]; images?: WireImage[]; content?: SayContentBlock[] }
   | { kind: 'ask'; cursor: number; ts: string; askId: string; question: string; options: string[]; own: boolean }
   | { kind: 'activity'; cursor: number; ts: string; steps: string[]; ms: number };
 
@@ -90,7 +94,18 @@ export function chatItem(e: EventEnvelope): ChatItem | null {
       if (m.kind === 'say' && Array.isArray(m.beats)) {
         const beats = (m.beats as Meta[]).flatMap((b) => (typeof b.text === 'string' && b.text ? [{ text: b.text, ...(b.mood && typeof b.mood === 'object' ? { mood: b.mood as Record<string, string> } : {}) }] : []));
         const images = wireImages(e);
-        return beats.length || images.length ? { kind: 'say', ...base, beats, ...(images.length ? { images } : {}) } : null;
+        const content = Array.isArray(m.content) ? m.content.flatMap((value): SayContentBlock[] => {
+          const block = value as Meta;
+          if (block.type === 'text' && typeof block.text === 'string' && block.text)
+            return [{ type: 'text', text: block.text, ...(block.mood && typeof block.mood === 'object' ? { mood: block.mood as Record<string, string> } : {}) }];
+          if ((block.type !== 'image' && block.type !== 'audio') || typeof block.blobIndex !== 'number' || !Number.isInteger(block.blobIndex)) return [];
+          const blob = e.blobs?.[block.blobIndex];
+          if (!blob || blob.mime !== block.mimeType || (block.type === 'image' ? !blob.mime.startsWith('image/') : !blob.mime.startsWith('audio/'))) return [];
+          return [{ type: block.type, ref: blob.handle, mime: blob.mime, ...(blob.name ? { name: blob.name } : {}) }];
+        }) : [];
+        return beats.length || images.length || content.length ? {
+          kind: 'say', ...base, beats, ...(images.length ? { images } : {}), ...(content.length ? { content } : {}),
+        } : null;
       }
       if (m.kind === 'ask' && str(m.askId) && str(m.question)) {
         const options = Array.isArray(m.options) ? m.options.filter((o): o is string => typeof o === 'string') : [];

@@ -1,0 +1,7 @@
+name: astrbot_plugin_desktop_bridge
+display_name: 桌面桌宠对话桥接
+desc: 将桌面端对话接入 AstrBot，共用一个固定会话和记忆。
+version: v0.3.0
+author: AstrBot Blog Bridge contributors
+support_platforms: []
+astrbot_version: '>=4.29.4,<4.30.0'

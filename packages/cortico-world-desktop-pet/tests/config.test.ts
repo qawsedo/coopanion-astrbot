@@ -1,6 +1,6 @@
 /** config.ts: which recognizer voice input uses, and how the self-adjustment and touch settings read. */
 import { describe, expect, it } from 'vitest';
-import { SELF_DEFAULT, asrEngineFor, directSettings, selfAdjustMode, touchWakes } from '../src/config.ts';
+import { DESKTOP_PET_DEFAULTS, SELF_DEFAULT, asrEngineFor, directSettings, selfAdjustMode, touchWakes } from '../src/config.ts';
 
 describe('asrEngineFor', () => {
   it('unset, picks SenseVoice for the languages it hears and Whisper for the other app languages', () => {
@@ -39,6 +39,11 @@ describe('selfAdjust', () => {
 });
 
 describe('touchWakes', () => {
+  it('ships with every completed interaction kind enabled', () => {
+    expect(['poke', 'pet', 'throw', 'drop'].filter((kind) => touchWakes(DESKTOP_PET_DEFAULTS.touch, kind)))
+      .toEqual(['poke', 'pet', 'throw', 'drop']);
+  });
+
   it('custom wakes for the picked kinds only', () => {
     const touch = { wakeOn: 'custom' as const, wakeKinds: ['pet', 'drop'] };
     expect(['poke', 'pet', 'throw', 'drop'].filter((k) => touchWakes(touch, k))).toEqual(['pet', 'drop']);

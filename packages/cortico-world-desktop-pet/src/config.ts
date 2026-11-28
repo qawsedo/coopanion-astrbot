@@ -364,7 +364,7 @@ export const DESKTOP_PET_DEFAULTS: DesktopPetConfigSection = {
   looks: [],
   figureScales: {},
   cua: CUA_DEFAULTS,
-  touch: { enabled: true, wakeOn: 'poke', wakeKinds: ['poke'] },
+  touch: { enabled: true, wakeOn: 'all', wakeKinds: [...TOUCH_KINDS] },
   asr: {
     enabled: true,
     serviceEnabled: true,

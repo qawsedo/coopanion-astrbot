@@ -3,5 +3,7 @@ build/
 dist/
 scratch/
 *.log
+__pycache__/
+ops/astrbot-desktop/dist/
 promo/assets/bgm.mp3
 packages/cortico-world-desktop-pet/scripts/speech-bank/.cache/

@@ -22,6 +22,11 @@ export const petToolDecls = (language: Language = 'zh'): Array<Omit<ToolDef, 'ha
       properties: {
         script: { type: 'string', description: 'What to say, with optional 【expression, motion】 and <expression> markers. One or two sentences per bubble. May be empty when images carry the message. Do not call this when you have nothing to say.' },
         images: { type: 'array', items: { type: 'string' }, description: 'Images to show the person with this line, each given by the handle that starts a [blob …] line in your context. They appear on the chat page only, not in the bubble.' },
+        content: { type: 'array', maxItems: 32, items: { oneOf: [
+          { type: 'object', properties: { type: { const: 'text' }, text: { type: 'string' } }, required: ['type', 'text'], additionalProperties: false },
+          { type: 'object', properties: { type: { const: 'image' }, handle: { type: 'string' }, mimeType: { type: 'string' } }, required: ['type', 'handle', 'mimeType'], additionalProperties: false },
+          { type: 'object', properties: { type: { const: 'audio' }, handle: { type: 'string' }, mimeType: { type: 'string' } }, required: ['type', 'handle', 'mimeType'], additionalProperties: false },
+        ] }, description: 'Ordered text, image, and audio blocks. Media is shown or played on the chat page.' },
       },
       required: ['script'],
     },
