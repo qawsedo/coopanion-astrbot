@@ -14,9 +14,9 @@ Keep media bytes outside the chat JSON. The authenticated bridge exposes a media
 
 Coopanion uploads a desktop image before submitting its event, then references the uploaded media ID in that event. The plugin validates the ID, reads the bytes from its in-memory media store, and builds AstrBot `Image` components alongside the event text. A locally recognized voice event remains text-only.
 
-When AstrBot sends a reply, the plugin captures `Image` and `Record` components, stores their bytes temporarily, and returns their IDs, MIME types, and order with the reply. The provider downloads each referenced object using the configured bridge token, keeps it as a Cortico attachment, and returns the reply with text and attachment handles. The desktop-pet World renders image attachments in the chat page and renders audio with a player that starts automatically. The transcript of AstrBot audio is omitted.
+When AstrBot sends a reply, the plugin captures `Image` and `Record` components, stores their bytes temporarily, and returns their IDs, MIME types, and order with the reply. The provider downloads each referenced object using the configured bridge token and writes its bytes into a Coopanion-owned in-memory media handoff service. Core supplies the same service to the AstrBot provider and desktop-pet World. The provider returns a `pet_say` call with text and opaque local media handles; the World reads those handles, records the bytes as event attachments, and renders image attachments in the chat page. Audio attachments have a player that starts automatically. The transcript of AstrBot audio is omitted.
 
-The provider and plugin remain responsible for their respective formats: the plugin translates AstrBot message components to bridge media objects; the provider translates bridge media objects to Cortico attachments; the desktop-pet World renders attachments for the person. The protocol does not expose the bridge listener outside its existing HTTPS route.
+The handoff service owns attachment handles, bytes, and expiry; it is in memory, bounded by the media limits, and clears its entries after five minutes or at shutdown. Core wires it to both extensions without changing Cortico's ProviderHost contract. The plugin translates AstrBot message components to bridge media objects; the provider translates bridge media objects to local handles; the desktop-pet World resolves handles into event attachments and renders them. The protocol does not expose the bridge listener outside its existing HTTPS route.
 
 ## Message Behavior
 
@@ -29,7 +29,7 @@ The provider and plugin remain responsible for their respective formats: the plu
 
 ## Limits and Failures
 
-Media is held in memory only for the existing five-minute attachment lifetime. Reuse the existing per-image limit of 10 MiB, per-audio limit of 25 MiB, and 64 MiB aggregate media limit. The bridge rejects unsupported MIME types, invalid signatures, oversized files, expired IDs, missing objects, and unauthenticated requests.
+Media is held in memory only for a five-minute attachment lifetime. Reuse the existing per-image limit of 10 MiB, per-audio limit of 25 MiB, and 64 MiB aggregate media limit at the bridge and apply corresponding bounds to the local handoff service. The bridge and handoff service reject unsupported MIME types, invalid signatures, oversized files, expired IDs, and missing objects. Bridge requests without the token are rejected.
 
 An event with an invalid desktop attachment is rejected before AstrBot dispatch. If AstrBot produces an unsupported or unreadable reply attachment, the bridge returns a visible placeholder for that item while preserving other text and media in order. A media download failure is reported in the corresponding chat entry; it does not trigger a duplicate chat request. Existing timeout behavior remains unchanged, and chat requests are not automatically retried.
 
@@ -41,6 +41,6 @@ Increment the bridge protocol version because event and reply schemas gain attac
 
 - Plugin tests cover accepted and rejected image/audio bytes, limits, media expiry, authenticated media reads, ordered text/Emoji/image/audio capture, and construction of AstrBot input components.
 - Provider tests cover media upload and download, event/reply attachment ordering, token handling, protocol mismatch, and failure propagation using local HTTP servers.
-- Desktop-pet tests cover rendering image attachments, automatic audio playback, player controls, and readable fallback for unsupported media.
+- Core and desktop-pet tests cover shared broker wiring, media handle expiry and limits, rendering image attachments, automatic audio playback, player controls, and readable fallback for unsupported media.
 - An end-to-end local test sends a pasted image and recognized speech text to the bridge, then receives an AstrBot reply containing text, Emoji, image sticker, and voice. It verifies one ordered AstrBot event per input and confirms that received audio plays without a transcript.
 - Deployment verification checks authenticated upload, chat, and media retrieval through HTTPS, and confirms existing health, WebUI, and text-only requests still work.
