@@ -9,6 +9,12 @@ name: release
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release version, with or without a leading v
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -125,21 +131,27 @@ jobs:
       - name: Publish complete release
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
-          version="${GITHUB_REF_NAME#v}"
+          tag="$GITHUB_REF_NAME"
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            [[ "$RELEASE_VERSION" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            tag="v${RELEASE_VERSION#v}"
+          fi
+          version="${tag#v}"
           cd release-artifacts
           files=("Coopanion-Setup-${version}.exe" "Coopanion-Setup-${version}-arm64.exe" "Coopanion-${version}-win-x64-portable.zip" "Coopanion-${version}-win-arm64-portable.zip" "Coopanion-${version}-mac-arm64.dmg" "Coopanion-${version}-mac-arm64.zip" "Coopanion-${version}-mac-x64.dmg" "Coopanion-${version}-mac-x64.zip" "Coopanion-${version}-linux-x64.AppImage" "Coopanion-${version}-linux-x64.deb")
           for file in "${files[@]}" latest.yml latest-arm64.yml latest-linux.yml; do test -s "$file"; done
           sha256sum "${files[@]}" > SHA256SUMS.txt
           cd ..
-          notes="docs/releases/${GITHUB_REF_NAME}.md"
+          notes="docs/releases/${tag}.md"
           test -f "$notes"
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "Coopanion $GITHUB_REF_NAME" --notes-file "$notes"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --verify-tag --draft --title "Coopanion $tag" --notes-file "$notes"
           # a published release keeps its files; only a draft (a rerun after a failed upload) is overwritten
-          test "$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft)" = true
-          gh release upload "$GITHUB_REF_NAME" release-artifacts/* --clobber
-          gh release edit "$GITHUB_REF_NAME" --draft=false --latest --notes-file "$notes"
+          test "$(gh release view "$tag" --json isDraft --jq .isDraft)" = true
+          gh release upload "$tag" release-artifacts/* --clobber
+          gh release edit "$tag" --draft=false --latest --notes-file "$notes"
 
   steam-build:
     if: vars.STEAM_APP_ID != ''
