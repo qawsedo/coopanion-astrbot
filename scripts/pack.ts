@@ -178,7 +178,7 @@ const WIN_ARM64 = process.platform === 'win32' && ARCH === 'arm64' && !PORTABLE
   ? [`-c.nsis.artifactName=Coopanion-Setup-${rootPkg.version}-arm64.exe`, '-c.publish.channel=latest-arm64'] : [];
 const PUBLISH_CONFIG = STEAM || PORTABLE ? [] : GITEE
   ? ['-c.publish.provider=generic', '-c.publish.url=https://astrbot-desktop.axxdww.top/coopanion-updates/']
-  : CUSTOM_GITHUB ? ['-c.publish.provider=github', '-c.publish.owner=a-lab-lab', '-c.publish.repo=coopanion-astrbot']
+  : CUSTOM_GITHUB ? ['-c.publish.provider=github', '-c.publish.owner=qawsedo', '-c.publish.repo=coopanion-astrbot']
     : ['-c.publish.provider=github', '-c.publish.owner=Pal-AI-Lab', '-c.publish.repo=Coopanion'];
 /**
  * 7za compresses Arm64 executables through its ARM64 filter, which the installer's unpacker (nsis7z.dll) does not
