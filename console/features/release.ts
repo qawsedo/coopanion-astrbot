@@ -4,7 +4,7 @@
 import { APP_CHANNEL, APP_VERSION } from '../app-version.ts';
 import { S } from './strings.ts';
 
-const REPO_URL = APP_CHANNEL === 'gitee' ? 'https://gitee.com/y-l-w/astrbot-coopanion' : APP_CHANNEL === 'github-custom' ? 'https://github.com/a-lab-lab/coopanion-astrbot' : 'https://github.com/Pal-AI-Lab/Coopanion';
+const REPO_URL = APP_CHANNEL === 'gitee' ? 'https://gitee.com/y-l-w/astrbot-coopanion' : APP_CHANNEL === 'github-custom' ? 'https://github.com/qawsedo/coopanion-astrbot' : 'https://github.com/Pal-AI-Lab/Coopanion';
 const RELEASES_URL = APP_CHANNEL === 'gitee' ? `${REPO_URL}/releases` : `${REPO_URL}/releases/latest`;
 
 /** 更新器的一步(app/updater.cjs)。 */
@@ -15,7 +15,7 @@ declare global {
     coopanionUpdate?: { step(): UpdateStep | null; onStep(listener: (step: UpdateStep | null) => void): () => void };
   }
 }
-const RELEASE_API = APP_CHANNEL === 'gitee' ? null : `https://api.github.com/repos/${APP_CHANNEL === 'github-custom' ? 'a-lab-lab/coopanion-astrbot' : 'Pal-AI-Lab/Coopanion'}/releases/latest`;
+const RELEASE_API = APP_CHANNEL === 'gitee' ? null : `https://api.github.com/repos/${APP_CHANNEL === 'github-custom' ? 'qawsedo/coopanion-astrbot' : 'Pal-AI-Lab/Coopanion'}/releases/latest`;
 /** 与 Cortico WebUI 查框架 Release 同一时限。 */
 const RELEASE_TIMEOUT_MS = 15_000;
 

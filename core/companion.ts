@@ -66,7 +66,8 @@ import { desktopPetDefinition, figurePacks, type DesktopPetWorld, type PetDialog
 import COO, { CHATGPT, CHATGPT_PROVIDER, signedIn, usageLimited, vendorOf } from 'cortico-provider-coo';
 import ASTRBOT from 'cortico-provider-astrbot';
 import { AstrBotMediaHandoff, shareAstrBotMediaResource } from './astrbot-media.ts';
-import { appWebUiAsset, bundledWebUiAssets } from './bundled-panels.ts';
+import { createAstrBotMemoryPage } from './astrbot-memory.ts';
+import { appMemoryWebUiAsset, appWebUiAsset, bundledWebUiAssets } from './bundled-panels.ts';
 import { followPetLook, refreshFigureSchemes } from './console-theme.ts';
 import { askForKey, guideDone, runGuide, type GuideDeps } from './guide.ts';
 import { NOTICE_ID, noticeDefinition, type NoticeWorld } from './notice.ts';
@@ -560,6 +561,12 @@ export async function main(): Promise<void> {
         onStop: () => persona.stopRhythm(),
         webUi: {
           configGroups: (language) => [base.contextGroup(language), settingsGroup],
+          webUiPages: ({ language }) => [
+            createAstrBotMemoryPage(
+              () => loaded.secret('COOPANION_ASTRBOT_MEMORY_TOKEN'),
+              language,
+            ),
+          ],
           status: () => ({ context: { maxTokens: cfg.context.maxTokens, softRatio: cfg.context.softRatio } }),
           configOptions: (kind) => (kind === LANGUAGE_OPTIONS ? LANGUAGES.map((value) => ({ value, label: LANGUAGE_NAMES[value] })) : []),
         },
@@ -576,7 +583,8 @@ export async function main(): Promise<void> {
   registerProviderModules([COO, CHATGPT_PROVIDER, ASTRBOT_WITH_MEDIA, ...extensions.providers]);
   extensions.webUiAssets.push(...bundledWebUiAssets([
     { id: DESKTOP_PET.id, packageName: 'cortico-world-desktop-pet' },
-  ]), ...appWebUiAsset(NOTICE_ID, join(APP_ROOT, 'build', 'panels', 'coopanion'), APP_VERSION));
+  ]), ...appWebUiAsset(NOTICE_ID, join(APP_ROOT, 'build', 'panels', 'coopanion'), APP_VERSION),
+  ...appMemoryWebUiAsset('astrbot', join(APP_ROOT, 'build', 'panels', 'astrbot-memory'), APP_VERSION));
   const definition = withWorlds(definitionBase, [...bundled, ...extensions.worlds]);
 
   const loaded = loadDeployment(definition, deployDir, repoRoot(), join(repoRoot(), 'bots', 'cormini'), providersRoot());

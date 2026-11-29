@@ -42,6 +42,13 @@ export function appWebUiAsset(id: string, dir: string, version: string): Extensi
   return [asset(pageIdFor('world', id), id, version, jsFile, existsSync(cssFile) ? cssFile : null)];
 }
 
+export function appMemoryWebUiAsset(id: string, dir: string, version: string): ExtensionWebUiAsset[] {
+  const jsFile = join(dir, 'webui.js');
+  if (!existsSync(jsFile)) return [];
+  const cssFile = join(dir, 'webui.css');
+  return [asset(pageIdFor('persona', id), id, version, jsFile, existsSync(cssFile) ? cssFile : null)];
+}
+
 /**
  * One asset table entry. The server sends the bytes read here until the process restarts; the
  * browser caches them by URL for a year, so the version carries the bundle's hash.

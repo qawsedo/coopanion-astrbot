@@ -2,7 +2,7 @@ name: release
 
 # Pushing a tag v<version> builds the Windows installer and portable zip (x64 and Arm, both built on the x64 runner),
 # the macOS downloads (Apple silicon and Intel, both built on the Apple silicon runner) and the Linux AppImage and deb,
-# and attaches them to that tag's release in a-lab-lab/coopanion-astrbot. The Windows on Arm build is started once on an Arm runner before anything
+# and attaches them to that tag's release in qawsedo/coopanion-astrbot. The Windows on Arm build is started once on an Arm runner before anything
 # is published. The portable zips are updated by hand, so they stay out of latest.yml and latest-arm64.yml.
 # Once the repository has the Steam variable and secrets (docs/STEAM.md), the same tag also builds the Steam
 # version for Windows and uploads it to the Steam branch `staging`; it goes to everyone when set live in Steamworks.

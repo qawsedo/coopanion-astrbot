@@ -1,0 +1,9 @@
+{
+  "access_token": {
+    "description": "Coopanion 与 AstrBot 记忆只读接口之间的专用 Bearer 令牌。",
+    "type": "string",
+    "default": "",
+    "hint": "使用随机生成的独立令牌",
+    "secret": true
+  }
+}

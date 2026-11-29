@@ -1,0 +1,7 @@
+name: astrbot_plugin_coopanion_memory_readonly
+display_name: Coopanion AstrBot 记忆只读接口
+desc: 通过专属令牌向 Coopanion 提供 AstrBot 记忆数据的只读访问。
+version: v0.1.0
+author: Coopanion contributors
+support_platforms: []
+astrbot_version: '>=4.29.4,<4.30.0'

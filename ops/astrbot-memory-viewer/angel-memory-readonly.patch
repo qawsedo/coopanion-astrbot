@@ -1,0 +1,86 @@
+diff --git a/main.py b/main.py
+index 36bb3d1..9d07244 100644
+--- a/main.py
++++ b/main.py
+@@ -82,5 +82,6 @@ class AngelMemoryPlugin(Star):
+         self.memory_store = None
+         self.note_index = None
++        self._readonly_memory_service = None
+         # 会话ID日志提示：插件启动后每个会话只提示一次（群聊/私聊统一）
+         self._conversation_id_logged_once: set[str] = set()
+         self._background_tasks: set[asyncio.Task] = set()
+@@ -137,3 +138,17 @@ class AngelMemoryPlugin(Star):
+             self.logger.warning(f"WebUI API 路由注册失败（不影响核心功能）: {e}")
++
++    def get_readonly_memory_service(self):
++        """为安装了只读查看插件的调用方公开记忆读取服务。"""
++        if self._is_terminating:
++            return None
++        self.update_components()
++        if self._readonly_memory_service is None:
++            try:
++                from data.plugins.astrbot_plugin_coopanion_memory_readonly.angel_readonly_service import AngelMemoryReadService
++            except ImportError:
++                return None
++            self._readonly_memory_service = AngelMemoryReadService(self.plugin_context)
++        return self._readonly_memory_service
++
+     def on_config_saved(self):
+         """WebUI 保存全局配置后的热生效钩子。
+diff --git a/core/version.py b/core/version.py
+index 124b5ae..bc039e4 100644
+--- a/core/version.py
++++ b/core/version.py
+@@ -7,1 +7,1 @@
+-PLUGIN_VERSION = "3.1.0"
++PLUGIN_VERSION = "3.1.1"
+diff --git a/metadata.yaml b/metadata.yaml
+index d28dace..f715c93 100644
+--- a/metadata.yaml
++++ b/metadata.yaml
+@@ -4,3 +4,3 @@
+ short_desc: "记住你、懂你的长期记忆"
+-version: 3.1.0
++version: 3.1.1
+ author: kawayiYokami
+diff --git a/core/trace_store.py b/core/trace_store.py
+index 5be8350..2787a29 100644
+--- a/core/trace_store.py
++++ b/core/trace_store.py
+@@ -98,4 +98,36 @@ class TraceStore:
+     async def read_recent(self, limit: int = 20, offset: int = 0) -> list[dict[str, Any]]:
+         return await asyncio.to_thread(self.read_recent_sync, limit, offset)
++
++    def read_before_sync(self, limit: int = 20, before_id: str | None = None) -> list[dict[str, Any]]:
++        """按持久化顺序读取指定记录之前的历史，结果由新到旧。"""
++        limit = max(1, int(limit))
++        found_anchor = before_id is None
++        collected: list[dict[str, Any]] = []
++        if not self._path.exists():
++            if before_id is not None:
++                raise ValueError("invalid_cursor")
++            return collected
++
++        with self._lock:
++            for raw_line in self._iter_lines_reverse():
++                parsed = self._parse_line(raw_line)
++                if parsed is None:
++                    continue
++                if not found_anchor:
++                    if str(parsed.get("id", "")) == str(before_id):
++                        found_anchor = True
++                    continue
++                collected.append(parsed)
++                if len(collected) >= limit:
++                    break
++
++        if not found_anchor:
++            raise ValueError("invalid_cursor")
++        return collected
++
++    async def read_before(self, limit: int = 20, before_id: str | None = None) -> list[dict[str, Any]]:
++        return await asyncio.to_thread(self.read_before_sync, limit, before_id)
++
+     # === 清理 ===
++
+     def delete_records_sync(self, record_ids: Iterable[str]) -> int:

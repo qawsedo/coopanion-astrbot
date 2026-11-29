@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Logger } from 'cortico/core/types.ts';
 import { WebUiAssets } from 'cortico/web/webui-pages.ts';
-import { bundledWebUiAssets } from '../core/bundled-panels.ts';
+import { appMemoryWebUiAsset, bundledWebUiAssets } from '../core/bundled-panels.ts';
 
 const log = { error: (msg: string) => { throw new Error(msg); } } as unknown as Logger;
 
@@ -26,5 +26,20 @@ describe('bundled World panels', () => {
       js: expect.stringMatching(/^\/assets\/extensions\/cortico-world-desktop-pet\/.+\.js$/),
       css: expect.stringMatching(/\.css$/),
     });
+  });
+
+  it('registers the AstrBot memory bundle under the persona asset key', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'astrbot-memory-panel-'));
+    try {
+      writeFileSync(join(dir, 'webui.js'), 'export default {};');
+      writeFileSync(join(dir, 'webui.css'), '.astrbot-memory {}');
+      const [asset] = appMemoryWebUiAsset('astrbot', dir, 'dev');
+
+      expect(asset.pageId).toBe('persona:astrbot');
+      expect(asset.jsBytes.toString()).toContain('export default');
+      expect(asset.cssBytes?.toString()).toContain('.astrbot-memory');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
