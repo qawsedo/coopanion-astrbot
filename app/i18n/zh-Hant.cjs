@@ -11,6 +11,7 @@ module.exports = {
   trayClickThroughTip: 'Coopanion（滑鼠穿透中）',
   trayRestart: '重新啟動',
   trayQuit: '結束',
+  memoryCleanupFailed: '舊的本機記憶檔案未能全部刪除。Coopanion 已使用 AstrBot 的人格與記憶；下次啟動會重試清理。',
 
   coreFailed: (times, code, logFile) => `Core 在 5 分鐘內結束了 ${times} 次（結束代碼 ${code}），已停止重試。如果剛剛更新過，請從系統匣選單選擇「結束」，再重新開啟 Coopanion。記錄檔：${logFile}`,
   coreIncomplete: (url, logFile) => `Coopanion 的程式檔案不完整，Core 無法啟動。請從 ${url} 下載完整的安裝程式，安裝到原來的資料夾；設定、API Key、提示詞和記憶都會保留。記錄檔：${logFile}`,

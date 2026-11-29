@@ -1,5 +1,5 @@
 /**
- * The app's Core process: Cormini as the Persona, the console, desktop-pet and coopanion Worlds, Coo Pet
+ * The app's Core process: Cormini deployment defaults, an AstrBot-backed Persona, the console, desktop-pet and coopanion Worlds, Coo Pet
  * Provider (DeepSeek and the other model services Coo offers) and its `chatgpt` module (a ChatGPT plan,
  * signed in) next to Cortico's built-in providers, and Worlds or providers installed from npm through
  * the console's extension page.
@@ -11,11 +11,9 @@
  * an update, and the settings the person changes.
  *
  * The app language (`config.language`, `language.ts`) picks the text people read and the language of
- * what Coo reads: the bundled Worlds' events, receipts and environment prompts, and the seeded persona
- * file, which is swapped for the other language's while it is still exactly as seeded. Each read takes
- * the language as it is then; the prompt follows at the next prefix rebuild. A change, written on the
- * 「习惯」 page through the WebUI config API, goes out from `watchLanguage` the moment the live
- * config takes it: to the persona file, to Coopanion's config group titles, to the Electron main
+ * what Coo reads: the bundled Worlds' events, receipts and environment prompts. Each read takes the
+ * language as it is then. A change, written on the 「习惯」 page through the WebUI config API, goes
+ * out from `watchLanguage` the moment the live config takes it: to Coopanion's config group titles, to the Electron main
  * process (tray menu, settings window), to the pet's pages, and to the settings window's colour scheme names.
  * `companion.autoUpdate` is sent to the main process at load and on change (`update-settings.ts`).
  *
@@ -27,9 +25,8 @@
  * runs the introduction (`guide.ts`) in the pet's bubble, the key box included; after it, the pet
  * asks for a missing key in its bubble now and then, for as long as no key is set; with a key, a
  * run of failed model requests is told in the bubble with the upstream's reason. However the
- * introduction ends, the `coopanion` World hands Coo its record; walked through to the end, also
- * that the persona, the names and the rest are now its to settle with the person, and the prompt
- * page is where both of them edit it.
+ * introduction ends, the `coopanion` World hands Coo its record; walked through to the end, it also
+ * says AstrBot manages conversation Persona and Memory, and the dressing page controls appearance.
  *
  * The parent (Electron main) gets `{ type: 'companion:ready', port, dataDir, keyMissing, language }` once the
  * console listens, `{ type: 'companion:language', language }` after the app language changes, `{ type: 'companion:open', path }` to show the settings window at a console
@@ -42,7 +39,6 @@
  * `{ type: 'companion:locked', pid, file }` when another process holds the data directory, and
  * `{ type: 'companion:ports-busy', from, to }` when every console port Cortico tried could not be listened on.
  */
-import { readdirSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { BotDefinition } from 'cortico/bot.ts';
@@ -64,9 +60,12 @@ import { InstanceLockedError } from 'cortico/core/instance-lock.ts';
 import { CONSOLE } from 'cortico/worlds/console/definition.ts';
 import { desktopPetDefinition, figurePacks, type DesktopPetWorld, type PetDialogHandle } from 'cortico-world-desktop-pet';
 import COO, { CHATGPT, CHATGPT_PROVIDER, signedIn, usageLimited, vendorOf } from 'cortico-provider-coo';
-import ASTRBOT from 'cortico-provider-astrbot';
+import ASTRBOT, { ASTRBOT_BRIDGE_CLIENT_RESOURCE, type AstrBotClient } from 'cortico-provider-astrbot';
 import { AstrBotMediaHandoff, shareAstrBotMediaResource } from './astrbot-media.ts';
+import { AstrBotProactiveReceiver, getOrCreateAstrBotClientId } from './astrbot-proactive.ts';
 import { createAstrBotMemoryPage } from './astrbot-memory.ts';
+import { AstrBot } from './astrbot-persona.ts';
+import { migrateLocalMemory } from './local-memory-migration.ts';
 import { appMemoryWebUiAsset, appWebUiAsset, bundledWebUiAssets } from './bundled-panels.ts';
 import { followPetLook, refreshFigureSchemes } from './console-theme.ts';
 import { askForKey, guideDone, runGuide, type GuideDeps } from './guide.ts';
@@ -74,10 +73,7 @@ import { NOTICE_ID, noticeDefinition, type NoticeWorld } from './notice.ts';
 import { coreText } from './i18n/index.ts';
 import { petToolDescriber } from './pet-status.ts';
 import { appLanguage, modelLanguage, replyLanguage } from './language.ts';
-import { CONSOLE_PORT, DEPLOYMENT, DISPLAY_NAME, followLanguage as followPersonaLanguage, personaOf, seed } from './seed.ts';
-import { coopanionPersona, type CoopanionPersona } from './persona.ts';
-import type { Cormini } from '../vendor/cortico/bots/cormini/persona/persona.ts';
-import type { contextStageConfigGroup } from '../vendor/cortico/bots/cormini/persona/config.ts';
+import { CONSOLE_PORT, DEPLOYMENT, DISPLAY_NAME, seed } from './seed.ts';
 import type { CorminiConfig } from '../vendor/cortico/bots/cormini/index.ts';
 import { crashFields, describeEndpoint, publicExtensionName, Telemetry, type Counter } from './telemetry.ts';
 import { AUTO_UPDATE_DEFAULT, autoUpdateProperties, watchAutoUpdate, type UpdateConfig } from './update-settings.ts';
@@ -331,23 +327,8 @@ function sayUpdates(config: CoreConfig, pet: () => DesktopPetWorld | null, guidi
   };
 }
 
-/** Files in the workspace (Coo's memory), `.git` left out; stops counting at `cap`. */
-function countFiles(dir: string, cap = 10_000): number {
-  let n = 0;
-  const walk = (d: string) => {
-    for (const e of readdirSync(d, { withFileTypes: true })) {
-      if (n >= cap) return;
-      if (e.name === '.git') continue;
-      if (e.isDirectory()) walk(join(d, e.name));
-      else n += 1;
-    }
-  };
-  try { walk(dir); } catch { /* unreadable: what was counted so far */ }
-  return n;
-}
-
 /** The settings and state sent with each day's statistics (docs/TELEMETRY.md, the day record). */
-function snapshotOf(config: CoreConfig, workspace: string, git: () => boolean): Record<string, unknown> {
+function snapshotOf(config: CoreConfig): Record<string, unknown> {
   const at = (path: string) => getByPath(config as unknown as Record<string, unknown>, path) ?? null;
   const active = config.providers[config.activeProvider];
   const endpoint = describeEndpoint(active, active?.spec?.model ?? '', endpointVendor(active));
@@ -376,10 +357,6 @@ function snapshotOf(config: CoreConfig, workspace: string, git: () => boolean): 
     userNamed: !['', '伙伴'].includes(String(at('worlds.desktop-pet.user') ?? '')),
     cuaEnabled: at('worlds.desktop-pet.cua.enabled'),
     cuaLevel: at('worlds.desktop-pet.cua.permission'),
-    persona: personaOf(workspace) ?? 'custom',
-    personaChanged: personaOf(workspace) === null,
-    gitAvailable: git(),
-    memoryFiles: countFiles(workspace),
   };
 }
 
@@ -415,19 +392,11 @@ async function introduce(deps: GuideDeps, run: (deps: GuideDeps) => Promise<void
   await askForKey(deps, keySet, talked, first ? ASK_AFTER_GUIDE_MS : 0);
 }
 
-/** Cormini's bot definition, its Persona class and its context config group by language, from the staged Cortico. */
+/** Cormini's bot defaults and context config group, from the staged Cortico. */
 async function cormini() {
   const load = <T>(...path: string[]) => import(pathToFileURL(join(repoRoot(), 'bots', 'cormini', ...path)).href) as Promise<T>;
-  const [definition, persona, config] = await Promise.all([
-    load<{ default: BotDefinition<CorminiConfig> }>('index.ts'),
-    load<{ Cormini: typeof Cormini }>('persona', 'persona.ts'),
-    load<{ contextStageConfigGroup: typeof contextStageConfigGroup }>('persona', 'config.ts'),
-  ]);
-  return {
-    definition: definition.default,
-    Persona: coopanionPersona(persona.Cormini),
-    contextGroup: (language: Language) => config.contextStageConfigGroup('cormini', language),
-  };
+  const definition = await load<{ default: BotDefinition<CorminiConfig> }>('index.ts');
+  return { definition: definition.default };
 }
 
 export async function main(): Promise<void> {
@@ -443,6 +412,8 @@ export async function main(): Promise<void> {
   let telemetry: Telemetry | null = null;
   let config: CoreConfig | null = null;
   let notice: NoticeWorld | null = null;
+  let astrbotClient: AstrBotClient | null = null;
+  let proactiveReceiver: AstrBotProactiveReceiver | null = null;
   /** The introduction is running: the settings it makes are not told as changes. */
   let guiding = false;
   const guideRun = async (deps: GuideDeps) => {
@@ -492,14 +463,18 @@ export async function main(): Promise<void> {
   const ASTRBOT_WITH_MEDIA = {
     ...ASTRBOT,
     create(name, entry, host) {
-      return ASTRBOT.create(name, entry, shareAstrBotMediaResource(host, astrbotMedia));
+      return ASTRBOT.create(name, entry, shareAstrBotMediaResource(host, astrbotMedia, (key, value) => {
+        if (key === ASTRBOT_BRIDGE_CLIENT_RESOURCE) astrbotClient = value as AstrBotClient;
+      }));
     },
   } satisfies typeof ASTRBOT;
   const home = deploymentRoot();
   // the system's language, as the Electron main process read it; Chinese when the Core runs without it
   const system = process.env.COOPANION_SYSTEM_LANGUAGE;
-  seed(home, isLanguage(system) ? system : 'zh');
   const deployDir = join(home, DEPLOYMENT);
+  const memoryMigration = migrateLocalMemory({ deploymentDir: deployDir, providersDir: providersRoot() });
+  if (memoryMigration.failed.length) process.send?.({ type: 'companion:memory-cleanup', paths: memoryMigration.failed });
+  seed(home, isLanguage(system) ? system : 'zh');
   const NOTICE = noticeDefinition({
     version: APP_VERSION,
     notesDir: join(APP_ROOT, 'docs', 'releases'),
@@ -516,18 +491,15 @@ export async function main(): Promise<void> {
   /** Coopanion's config group; the console reads this object, retitled in place when the app language changes. */
   const settingsGroup = companionGroup('zh');
   const base = await cormini();
-  /** Coo's Persona, once the bot is built. */
-  let coo: CoopanionPersona | null = null;
   const definitionBase: BotDefinition<CorminiConfig & UpdateConfig> = {
     ...base.definition,
     declares: [CONSOLE.id, DESKTOP_PET.id, NOTICE.id],
-    // Cormini's tools under the same names; the memory differs by PARTNER.md and the version history
     describe: {
-      tools: base.definition.describe?.tools ?? [],
+      tools: [],
       memory: {
         form: {
-          zh: '工作区目录里的文本文件,有 Git 时每次改动存为一个版本;CONSTITUTION.md、PARTNER.md 与文件清单进系统前缀,其余按需用文件工具读写。',
-          en: 'Text files in a workspace directory, each change kept as a version where Git is available; CONSTITUTION.md, PARTNER.md and the file listing are in the system prefix, the rest is read and written with the file tools.',
+          zh: '由 AstrBot 管理对话人格和持久记忆。',
+          en: 'Conversation Persona and persistent Memory are managed by AstrBot.',
         },
       },
     },
@@ -541,26 +513,13 @@ export async function main(): Promise<void> {
       context: { ...base.definition.defaults().context, maxTokens: 128_000, keepRatio: 0.25 },
       companion: { telemetry: true, contextRing: false, autoUpdate: AUTO_UPDATE_DEFAULT },
     }),
-    // Cormini's own build with Coo's Persona class; the workspace is snapshotted before Coo can write to it
     build: (loaded, worlds) => {
       const cfg = loaded.config;
-      const persona = new base.Persona({
-        memoryDir: loaded.memoryDir,
-        context: () => cfg.context,
-        rounds: { ...cfg.rounds },
-        worlds,
-        orientationOverrideFile: join(loaded.rootDir, 'prompts', 'ORIENTATION.md'),
-        firstTurnDir: join(loaded.rootDir, 'prompts'),
-        tickDelayMs: () => (cfg.tick.intervalMinutes === null ? null : cfg.tick.intervalMinutes * 60_000),
-      });
-      persona.snapshot(APP_VERSION);
-      coo = persona;
+      const persona = new AstrBot({ memoryDir: loaded.memoryDir, rounds: () => ({ ...cfg.rounds }) });
       return {
         persona,
-        onStart: () => persona.startRhythm(),
-        onStop: () => persona.stopRhythm(),
         webUi: {
-          configGroups: (language) => [base.contextGroup(language), settingsGroup],
+          configGroups: () => [settingsGroup],
           webUiPages: ({ language }) => [
             createAstrBotMemoryPage(
               () => loaded.secret('COOPANION_ASTRBOT_MEMORY_TOKEN'),
@@ -593,7 +552,6 @@ export async function main(): Promise<void> {
   Object.assign(settingsGroup, companionGroup(language()));
   watchLanguage(loaded.config, (next) => {
     Object.assign(settingsGroup, companionGroup(next));
-    followPersonaLanguage(loaded.memoryDir, next);
     process.send?.({ type: 'companion:language', language: next });
     (pet as DesktopPetWorld | null)?.refresh();
     refreshFigureSchemes(deployDir, getByPath(loaded.config as unknown as Record<string, unknown>, 'worlds.desktop-pet.skin') as { figure?: string; scheme?: string } | undefined,
@@ -613,7 +571,7 @@ export async function main(): Promise<void> {
     // development runs point it at a local telemetry-server
     url: process.env.COOPANION_TELEMETRY_URL || undefined,
     enabled: () => getByPath(loaded.config as unknown as Record<string, unknown>, TELEMETRY_KEY) !== false,
-    snapshot: () => snapshotOf(loaded.config, loaded.memoryDir, () => coo?.gitAvailable() ?? false),
+    snapshot: () => snapshotOf(loaded.config),
     extensions: () => reportedExtensions(extensions),
   });
   telemetry = stats;
@@ -639,14 +597,30 @@ export async function main(): Promise<void> {
     if ((code === 'EADDRINUSE' || code === 'EACCES') && typeof last === 'number' && last >= from) await tell({ type: 'companion:ports-busy', from, to: last });
     throw err;
   });
+  const activeProvider = loaded.config.providers[loaded.config.activeProvider];
+  if (activeProvider?.kind === ASTRBOT.id) {
+    core.providers.resolve(loaded.config.activeProvider);
+    if (astrbotClient) {
+      proactiveReceiver = new AstrBotProactiveReceiver({
+        client: astrbotClient,
+        clientId: getOrCreateAstrBotClientId(join(deployDir, 'astrbot-desktop-client-id')),
+        display: async (messageId, blocks) => {
+          if (!pet) throw new Error('Desktop-pet World is unavailable');
+          await pet.showExternalMessage(messageId, blocks);
+        },
+        onError: (error) => bot.core.runlog.logger('process').emit('error', 'AstrBot 主动消息接收失败', {
+          event: 'astrbot-proactive-receiver-error', err: error instanceof Error ? error.message : String(error),
+        }),
+      });
+      proactiveReceiver.start();
+    }
+  }
   stats.start();
   process.send?.({ type: 'companion:ready', port, dataDir: loaded.dataDir, keyMissing, language: language() });
   const guideDeps: GuideDeps = {
     pet: () => pet,
     console: `http://127.0.0.1:${port}`,
     doneFile: join(deployDir, GUIDE_FILE),
-    workspace: loaded.memoryDir,
-    whale: process.env.COOPANION_CHANNEL !== 'steam',
     openDress: () => process.send?.({ type: 'companion:open', path: '#/dress' }),
     onEnd: (end) => (notice as NoticeWorld | null)?.guideEnded(end),
     track: (type, fields) => stats.event(type, fields),
@@ -663,6 +637,7 @@ export async function main(): Promise<void> {
     if (stopping) return;
     stopping = true;
     try {
+      await proactiveReceiver?.stop();
       const [report] = await Promise.all([bot.shutdown(reason), stats.stop()]);
       astrbotMedia.clear();
       process.exit(report.complete ? 0 : 1);

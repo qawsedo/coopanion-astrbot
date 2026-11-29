@@ -2,8 +2,8 @@ from dataclasses import dataclass, field
 import re
 from uuid import UUID
 
-PROTOCOL_VERSION = 4
-PLUGIN_VERSION = '0.3.0'
+PROTOCOL_VERSION = 5
+PLUGIN_VERSION = '0.4.0'
 MAX_MESSAGE_LENGTH = 1000
 MAX_EVENTS = 10
 MAX_CONTEXT_ITEMS = 8
@@ -31,6 +31,7 @@ class BridgeConfig:
     access_token: str = field(repr=False)
     shared_session_id: str
     provider_id: str = ''
+    enable_proactive_messages: bool = False
 
 
 def validate_config(value):
@@ -39,6 +40,7 @@ def validate_config(value):
     port = value.get('port', 6198)
     session_id = value.get('shared_session_id', '')
     provider = value.get('provider_id', '')
+    enable_proactive = value.get('enable_proactive_messages', False)
     if not isinstance(token, str) or not 32 <= len(token) <= 512 or not token.isascii() or any(c.isspace() for c in token):
         raise ValueError('访问令牌必须由 32 至 512 个非空格 ASCII 字符组成')
     if not isinstance(host, str) or not host.strip() or type(port) is not int or not 1 <= port <= 65535:
@@ -49,7 +51,9 @@ def validate_config(value):
         raise ValueError('共享会话 ID 必须是 UUID') from None
     if not isinstance(provider, str) or len(provider) > 200:
         raise ValueError('对话提供商 ID 无效')
-    return BridgeConfig(host.strip(), port, token, session_id, provider.strip())
+    if type(enable_proactive) is not bool:
+        raise ValueError('主动消息开关无效')
+    return BridgeConfig(host.strip(), port, token, session_id, provider.strip(), enable_proactive)
 
 
 def validate_chat_payload(payload):

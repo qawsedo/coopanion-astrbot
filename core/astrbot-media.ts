@@ -21,12 +21,18 @@ export interface ProviderHostResources {
   resource?<T>(key: string, create: () => T): T;
 }
 
-export function shareAstrBotMediaResource<T extends ProviderHostResources>(host: T, handoff: AstrBotMediaHandoff): T {
+export function shareAstrBotMediaResource<T extends ProviderHostResources>(
+  host: T,
+  handoff: AstrBotMediaHandoff,
+  onResource?: (key: string, value: unknown) => void,
+): T {
   return {
     ...host,
-    resource: <R>(key: string, create: () => R): R => key === 'media-handoff'
-      ? handoff as R
-      : host.resource ? host.resource(key, create) : create(),
+    resource: <R>(key: string, create: () => R): R => {
+      const value = key === 'media-handoff' ? handoff as R : host.resource ? host.resource(key, create) : create();
+      onResource?.(key, value);
+      return value;
+    },
   } as T;
 }
 

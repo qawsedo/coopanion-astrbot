@@ -46,7 +46,7 @@ Coopanion 是一只住在屏幕底边的桌宠，名叫 Coo。它在底边走来
 
 - 支持 DeepSeek、通义千问、Kimi、智谱 GLM、豆包、MiniMax、阶跃星辰、百度千帆、OpenRouter、OpenAI、Anthropic、Gemini、xAI，选一家，贴上 API Key 就能用。也可以登录 ChatGPT 账号，用你的 ChatGPT 套餐。
 - 按住说话键说话，或者打字，Coo 在气泡里回你。语音默认在本机识别，也可以交给你配置的转写服务。
-- Coo 会记住你。它对你的了解写在 `PARTNER.md`，更长的记忆按主题和日期整理。电脑上有 Git 时，Coo 改过的文字都留有历史版本；Windows 版自带 Git，macOS 和 Linux 用系统里装的 Git。
+- 对话人格和持久记忆由 AstrBot 管理。Coopanion 的 Core 在本机保存事件、session、对话记录和运行数据。
 - 你允许后，Coo 可以看屏幕、点击、打字、切换窗口。这个功能默认关着，什么时候问你可以自己定；你一动鼠标或键盘它就先停手，按说话键开口能直接打断它。
 - Coo 在想事情、看文件、搜索、写东西或操作电脑时，头顶会冒出对应的小图标。
 - 形象可以选 Coo，或者 **DeepSeek 大肥鱼**（会动的鲸鱼娘，八套厂商配色，三套衣服）；别的形象包在「装扮」页导入，见[形象包兼容承诺](packages/cortico-world-desktop-pet/README.md#形象包兼容承诺)。
@@ -102,7 +102,7 @@ App Store 在前台时，Coo 会退到其他窗口后面，免得挡住购买时
 ## 快速上手
 
 1. **启动**：Coo 落到屏幕底边，任务栏（Mac 上是菜单栏，Linux 上是状态栏）多出一个图标，不会弹出窗口。
-2. **跟着引导设置**：Coo 会在气泡里问你界面语言、希望它怎么称呼你、从哪里知道它的（可以跳过）、Coo 是什么性子、多久走动一次、哪些互动要回应、用哪家模型服务。缺少本地语音识别模型时，引导会询问是否下载 FunASR（约 230 MiB），法、德、西、葡、意、俄语界面使用 Whisper（约 360 MiB）。优先从 ModelScope 下载，失败后改用 Hugging Face。跳过下载也能继续选择鼠标停在 Coo 身上时显示哪些按钮。点气泡左上角的「上一步」回到前一步，之前的回答还在；点 × 可以结束引导，以后在「开始」页点「使用向导」重来。想调整它的性格和说话方式，引导结束后直接跟它说，它会自己把人设写进提示词。
+2. **跟着引导设置**：Coo 会在气泡里问你界面语言、希望它怎么称呼你、从哪里知道它的（可以跳过）、多久走动一次、哪些互动要回应、用哪家模型服务。对话人格和持久记忆由 AstrBot 管理；桌宠外观可在装扮页选择。缺少本地语音识别模型时，引导会询问是否下载 FunASR（约 230 MiB），法、德、西、葡、意、俄语界面使用 Whisper（约 360 MiB）。优先从 ModelScope 下载，失败后改用 Hugging Face。跳过下载也能继续选择鼠标停在 Coo 身上时显示哪些按钮。点气泡左上角的「上一步」回到前一步，之前的回答还在；点 × 可以结束引导，以后在「开始」页点「使用向导」重来。
 3. **说第一句话**：快速按一下**左 Alt**（Mac 上是**左 Option**），紧接着按住，说「你好」，松开就发出去了。系统询问麦克风权限时选允许。
 
 <details>
@@ -131,7 +131,7 @@ App Store 在前台时，Coo 会退到其他窗口后面，免得挡住购买时
 
 **ChatGPT** 不需要 Key：选它，点「使用 ChatGPT 继续」，在打开的浏览器里登录。Coo 用的是这个账号的 ChatGPT 套餐额度，用到上限后它会暂时不说话，每 5 分钟重试一次。
 
-**AstrBot 桌面桥接**在包含 `cortico-provider-astrbot` 的版本中可用。新建 AstrBot 连接，地址填写 `https://astrbot-desktop.axxdww.top/v1`，模型填写 `astrbot`，API Key 填写专用桥接令牌。模型和人格在桌面端 AstrBot WebUI 中配置。所有使用这个桥接的桌面安装会共用 AstrBot 配置的会话；在 AstrBot 中更换模型不会改变会话。桥接会把打字消息和完成的桌宠互动分别发送，并单独发送系统提醒作为上下文。当前打字消息附带的图片会上传到 AstrBot；本机识别的语音只发送文字。AstrBot 返回的图片和音频按顺序显示在「对话」页，音频会尝试自动播放。Coopanion 原有的本地记忆和对话文件会保留。
+**AstrBot 桌面桥接**在包含 `cortico-provider-astrbot` 的版本中可用。新建 AstrBot 连接，地址填写 `https://astrbot-desktop.axxdww.top/v1`，模型填写 `astrbot`，API Key 填写专用桥接令牌。模型、人格和记忆在 AstrBot 中配置。所有使用这个桥接的桌面安装会共用 AstrBot 配置的会话；在 AstrBot 中更换模型不会改变会话。桥接会把打字消息和完成的桌宠互动分别发送，并单独发送系统提醒作为上下文。当前打字消息附带的图片会上传到 AstrBot；本机识别的语音只发送文字。AstrBot 返回的图片和音频按顺序显示在「对话」页，音频会尝试自动播放。AstrBot 主动消息插件将目标设为 Desktop pet bridge 后，消息会直接显示并归档到该共享会话中所有在线桌面端，不会再次生成回复。Coopanion 的 Core 事件、session 和 transcript 仍保存在本机。升级后的首次启动会清理一次旧的本地 Memory workspace 和 Persona 提示文件。
 
 </details>
 
@@ -213,7 +213,7 @@ App Store 在前台时，Coo 会退到其他窗口后面，免得挡住购买时
 | 习惯 | 语言和称呼、自动更新、使用统计、走动和回应、Coo 能自己改哪些设置、快捷键、显示（含动态效果）、声音、电脑操作、OBS 画面 |
 | 装扮 | 形象、配色和配件，导入或卸载形象包 |
 | 语音输入 | 识别引擎或转写服务、下载模型、说话键、麦克风、收音方式、说话门槛 |
-| 系统提示词 | 人设和提示词模板；Ctrl+S 保存，点「立即应用」后当前对话就用上新提示词 |
+| 系统提示词 | World 环境提示词；Ctrl+S 保存，点「立即应用」后当前对话就用上新提示词 |
 | 用量与成本 | 按时间查看调用次数、token 用量和费用，可按调用用途、模型、模型连接或 World 查看明细 |
 | 对话 | 聊天记录、打字、图片 |
 | World 扩展 | 已装的 World、分组和排序，扩展市场 |
@@ -260,7 +260,7 @@ Mac 版、deb 和 Windows 便携版不会自动更新。有新版本时，设置
 
 - **费用**：Coopanion 免费。聊天的费用由你选的模型服务按用量收取，在「用量与成本」页能看到。DeepSeek、OpenAI、Anthropic、Gemini 付费档和 xAI 有内置价目，金额可以按实时汇率换算成别的币种（取不到汇率时用内置汇率）。登录 ChatGPT 时用的是套餐额度，不显示费用。
 - **模型请求**会把你的消息、附带的图片、你与 Coo 的互动，以及操作电脑时的截图发给你配置的模型服务。AstrBot 桌面桥接会上传当前打字消息附带的图片，并分别发送完成的桌宠互动；系统提醒单独作为上下文。本机识别的语音只发送转写文字，不转发录音。AstrBot 返回的媒体会在 Core 内存中保留最多五分钟，供「对话」页显示或播放。
-- **本地数据**包括 API Key、ChatGPT 登录状态、记忆、聊天记录、设置和日志。语音默认在本机识别。选择转写服务后，每句话的录音都会发给该服务。启用「语音输入 → 投递录音」且模型支持音频输入时，随消息发送的录音也会保存在本机数据目录里。
+- **本地数据**包括 API Key、ChatGPT 登录状态、Core 事件、session、transcript、设置和日志。对话的持久记忆由 AstrBot 管理。语音默认在本机识别。选择转写服务后，每句话的录音都会发给该服务。启用「语音输入 → 投递录音」且模型支持音频输入时，随消息发送的录音也会保存在本机数据目录里。
 - **匿名使用统计**：发到 `survey.palailab.org`，内容是版本号、系统和硬件概况、用的哪家模型、装了哪些扩展、使用次数和时长、设置、程序崩溃时出错的位置，以及一个随机生成的安装编号；不含对话、截图、Key、错误消息和你的文件。每个字段见 [docs/TELEMETRY.md](docs/TELEMETRY.md)。在「习惯 → 通用 → 使用统计」里可以关掉。
 - **其他联网**：GitHub 定制版向本项目的 GitHub Releases、Gitee 通道向 `astrbot-desktop.axxdww.top` 查询新版本（Windows 安装版和 AppImage 在启动时和之后每 6 小时查一次，关掉自动更新就不查；其他版本在打开设置窗口时查）；扩展市场访问 npm 和 GitHub 上的官方扩展索引，投票和评论要访问 GitHub；下载语音模型时访问 ModelScope，失败了改用 Hugging Face。
 
@@ -272,7 +272,7 @@ Mac 版、deb 和 Windows 便携版不会自动更新。有新版本时，设置
 | macOS | `~/Library/Application Support/Coopanion` | 把「应用程序」里的 Coopanion 拖进废纸篓 |
 | Linux | `~/.config/Coopanion` | deb：`sudo apt remove coopanion`；AppImage：删掉文件 |
 
-卸载安装版不会删数据。便携版的 `data` 就在它的文件夹里，删文件夹前记得备份。确定不要了，就手动删掉数据目录；Windows 上删整个安装目录，再删掉记录数据位置的 `%LOCALAPPDATA%\Coopanion`。数据目录里，`home` 放记忆、聊天记录、设置和 API Key，`home/models` 放语音模型，`extensions` 放扩展，`logs` 放日志。
+升级后的首次启动时，Coopanion 会清理一次旧的本地 Memory workspace 和 Persona 提示文件；AstrBot 中的 Persona 与 Memory 不受影响。Core 的事件、session、transcript、设置和 API Key 保留在本地数据目录。卸载安装版不会删数据。便携版的 `data` 就在它的文件夹里，删文件夹前记得备份。确定不要了，就手动删掉数据目录；Windows 上删整个安装目录，再删掉记录数据位置的 `%LOCALAPPDATA%\Coopanion`。数据目录里，`home/companion/data` 放 Core 运行记录，`home/companion` 还放设置和 API Key，`home/models` 放语音模型，`extensions` 放扩展，`logs` 放日志。
 
 在 Windows 上重装到新目录后，第一次启动会问你：接着用之前的数据，还是新建一只。
 
@@ -375,4 +375,4 @@ Coopanion 用 [Cortico](https://github.com/Pal-AI-Lab/Cortico) 组装：Cortico 
 
 [AGPL-3.0-or-later](LICENSE)，按第 7 条附加许可：允许与 Steam 版加载的 Steamworks API 库链接。0.1.10 及之前发布的版本是 MIT。框架 Cortico 是 MIT，以子模块随附。提 PR 前请看 [CONTRIBUTING.md](CONTRIBUTING.md)，第一次提交需要签[贡献者许可协议](CLA.md)。
 
-DeepSeek 大肥鱼形象（`packages/cortico-world-desktop-pet/web/whale/` 下的贴图）不在 AGPL 授权范围内，来源和各家标志的说明见[桌宠 World 的第三方声明](packages/cortico-world-desktop-pet/THIRD_PARTY_NOTICES.md)。随附或运行时下载的第三方组件：Electron（MIT）、Cortico（MIT）、sherpa-onnx（Apache-2.0）、FunASR 的 SenseVoiceSmall 模型（[FunASR 模型开源协议](https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE)，用到时下载）、OpenAI 的 Whisper small 模型（MIT，用到时下载）、koffi（MIT）、jpeg-js（BSD-3-Clause）、pnpm（MIT），Windows 版还带有 Git for Windows 的 MinGit（GPL-2.0）；各家模型服务的标志取自 [lobe-icons](https://github.com/lobehub/lobe-icons)（MIT，标志归各自公司所有，只用来标明是哪家服务）。
+DeepSeek 大肥鱼形象（`packages/cortico-world-desktop-pet/web/whale/` 下的贴图）不在 AGPL 授权范围内，来源和各家标志的说明见[桌宠 World 的第三方声明](packages/cortico-world-desktop-pet/THIRD_PARTY_NOTICES.md)。随附或运行时下载的第三方组件：Electron（MIT）、Cortico（MIT）、sherpa-onnx（Apache-2.0）、FunASR 的 SenseVoiceSmall 模型（[FunASR 模型开源协议](https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE)，用到时下载）、OpenAI 的 Whisper small 模型（MIT，用到时下载）、koffi（MIT）、jpeg-js（BSD-3-Clause）、pnpm（MIT）；各家模型服务的标志取自 [lobe-icons](https://github.com/lobehub/lobe-icons)（MIT，标志归各自公司所有，只用来标明是哪家服务）。

@@ -1,5 +1,8 @@
 import type { Request } from 'cortico/protocol/open-responses/index.ts';
 
+export const ASTRBOT_BRIDGE_PROTOCOL_VERSION = 5;
+export const ASTRBOT_BRIDGE_CLIENT_RESOURCE = 'astrbot-bridge-client';
+
 export class BridgeError extends Error {
   constructor(readonly status: number, message: string) {
     super(message);
@@ -12,6 +15,8 @@ type BridgeBlock = { type: 'text'; text: string } | { type: 'image' | 'audio'; a
 export type DesktopReplyBlock = { type: 'text'; text: string } | { type: 'image' | 'audio'; handle: string; mimeType: string };
 interface ChatReply { replies?: Array<{ id?: string; blocks?: BridgeBlock[] }>; error?: { code?: string; requestId?: string } }
 interface MediaReply { attachmentId?: string; mimeType?: string; size?: number }
+interface ProactivePollReply { message?: { id?: string; blocks?: unknown[] } | null }
+interface ProactiveAckReply { acknowledged?: boolean }
 export interface MediaHandoff { put(bytes: Uint8Array, mime: string, name?: string): string }
 
 export interface DesktopEvent { id: string; kind: 'typed' | 'voice' | 'touch'; message: string; count?: number; attachments?: Array<{ attachmentId: string; mimeType: string }> }
@@ -134,10 +139,39 @@ export class AstrBotClient {
 
   async health(signal?: AbortSignal): Promise<HealthReply> {
     const reply = await this.call<HealthReply>('/health', { method: 'GET', signal });
-    if (reply.protocolVersion !== 4 || typeof reply.providerAvailable !== 'boolean')
+    if (reply.protocolVersion !== ASTRBOT_BRIDGE_PROTOCOL_VERSION || typeof reply.providerAvailable !== 'boolean')
       throw new BridgeError(502, 'AstrBot bridge returned an invalid health response');
     if (!reply.providerAvailable) throw new BridgeError(503, 'AstrBot has no available model provider');
     return reply;
+  }
+
+  async pollProactive(clientId: string, signal?: AbortSignal): Promise<{ id: string; blocks: DesktopReplyBlock[] } | null> {
+    try {
+      const reply = await this.call<ProactivePollReply>(`/proactive/poll?client_id=${encodeURIComponent(clientId)}`, {
+        method: 'GET', signal,
+      });
+      if (!reply || !Object.hasOwn(reply, 'message')) throw new BridgeError(502, 'AstrBot bridge returned an invalid proactive response');
+      if (reply.message === null) return null;
+      const message = reply.message;
+      if (!message || typeof message.id !== 'string' || !message.id || message.id.length > 64
+        || !Array.isArray(message.blocks) || message.blocks.length < 1 || message.blocks.length > 32)
+        throw new BridgeError(502, 'AstrBot bridge returned an invalid proactive message');
+      const blocks = await Promise.all(message.blocks.map((block) => this.localBlock(block as BridgeBlock, signal)));
+      return { id: message.id, blocks };
+    } catch (error) {
+      if (signal?.aborted) throw signal.reason ?? error;
+      if (error instanceof BridgeError && error.status === 409 && error.message.includes('proactive_disabled')) return null;
+      throw error;
+    }
+  }
+
+  async ackProactive(clientId: string, messageId: string, signal?: AbortSignal): Promise<boolean> {
+    const reply = await this.call<ProactiveAckReply>('/proactive/ack', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ client_id: clientId, message_id: messageId }), signal,
+    });
+    if (typeof reply.acknowledged !== 'boolean') throw new BridgeError(502, 'AstrBot bridge returned an invalid proactive acknowledgement');
+    return reply.acknowledged;
   }
 
   async chat(request: Request, signal?: AbortSignal): Promise<Array<{ id: string; blocks: DesktopReplyBlock[] }> | null> {
@@ -169,7 +203,10 @@ export class AstrBotClient {
     })));
   }
 
-  private async localBlock(block: BridgeBlock, signal?: AbortSignal): Promise<DesktopReplyBlock> {
+  private async localBlock(value: unknown, signal?: AbortSignal): Promise<DesktopReplyBlock> {
+    if (!value || typeof value !== 'object' || Array.isArray(value))
+      throw new BridgeError(502, 'AstrBot bridge returned an invalid proactive block');
+    const block = value as BridgeBlock;
     if (block.type === 'text') {
       if (typeof block.text !== 'string') throw new BridgeError(502, 'AstrBot bridge returned an invalid text block');
       return block;
@@ -177,7 +214,8 @@ export class AstrBotClient {
     if (block.type !== 'image' && block.type !== 'audio') throw new BridgeError(502, 'AstrBot bridge returned an invalid media block');
     const allowed = block.type === 'image' ? IMAGE_TYPES : AUDIO_TYPES;
     const limit = block.type === 'image' ? IMAGE_LIMIT : AUDIO_LIMIT;
-    if (!allowed.has(block.mimeType) || typeof block.attachmentId !== 'string' || !this.handoff)
+    if (!allowed.has(block.mimeType) || typeof block.attachmentId !== 'string' || !block.attachmentId
+      || block.attachmentId.length > 128 || (block.name !== undefined && typeof block.name !== 'string') || !this.handoff)
       throw new BridgeError(502, 'AstrBot media handoff is unavailable or the media descriptor is invalid');
     const response = await this.fetcher(`${this.root}/media/${encodeURIComponent(block.attachmentId)}`, {
       method: 'GET', headers: { authorization: `Bearer ${this.token}` },

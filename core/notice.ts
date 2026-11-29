@@ -275,11 +275,9 @@ const zh = {
   guideClosed: (name: string, step: number) => `[启动引导] ${name}在第 ${step} 步关掉了启动引导,后面的步骤没有走。`,
   guideRecord: '下面是引导里的对话。引导按程序写好的台词走,「Coo:」那几行是程序替你说的:',
   guideAfter: (name: string) => [
-    `接下来可以和${name}商量你们之间的设定:你的性格和说话方式、你怎么称呼对方、对方想怎么叫你、希望你平时做什么不做什么。`,
-    '- 你的人设是工作区里的 CONSTITUTION.md,每次开新 session 都放进你的系统前缀。商量出结果后你可以自己改它,下一次 session 生效。',
-    '- 对方的称呼是设置窗口「习惯」页的「称呼」,由对方自己改;商量好的称呼和其他偏好可以记进你的工作区。',
-    '- 工作区里的 PARTNER.md 每次都整份放进你的系统前缀,适合记你对对方的了解,要保持精简;细节写进 partner/ 目录下的文件,需要时再读。要不要写、写什么由你决定。',
-    '- 设置窗口的「系统提示词」页能看到并编辑你的整份系统提示词,CONSTITUTION 也在里面。可以引导对方去那里按自己的喜好改;对方想改什么,你也可以替对方改。',
+    `接下来可以和${name}商量称呼、互动方式和日常行为。`,
+    '- 对话人格和持久记忆由 AstrBot 管理;需要修改时,请在 AstrBot 中调整。',
+    '- 桌宠外观、称呼和互动设置在 Coopanion 的设置窗口里修改。',
     '不用一次说完,看对方的兴致。',
   ],
 };
@@ -349,11 +347,9 @@ const en: typeof zh = {
   guideClosed: (name, step) => `[introduction] ${name} closed the introduction at step ${step}; the steps after it were not walked through.`,
   guideRecord: 'Below is the conversation from the introduction. It follows lines the app wrote; the "Coo:" lines were said by the app on your behalf:',
   guideAfter: (name) => [
-    `Next you can work out with ${name} how things are between you: your personality and way of talking, what you call them, what they want to call you, what they would like you to do or not do day to day.`,
-    '- Your persona is CONSTITUTION.md in your workspace, which goes into your system prefix at the start of every new session. Once you have agreed on something you can edit it yourself; it takes effect from the next session.',
-    '- What you call them is "Your name" on the Habits page of the settings window, which they change themselves; a name you agreed on and other preferences can go into your workspace.',
-    '- PARTNER.md in your workspace goes into your system prefix whole every time, a place for what you know about them, so keep it short; details go in files under partner/, read when needed. Whether to write it and what goes in is yours to decide.',
-    '- The System prompt page of the settings window shows your whole system prompt, CONSTITUTION included, and lets them edit it. You can point them there to change it to their liking; you can also make the changes they want for them.',
+    `Next you can work out names, interactions and day-to-day behaviour with ${name}.`,
+    '- AstrBot manages conversation Persona and persistent Memory; change them in AstrBot.',
+    '- Change Coo’s appearance, name and interaction settings in Coopanion.',
     'No need to cover it all at once; follow their interest.',
   ],
 };

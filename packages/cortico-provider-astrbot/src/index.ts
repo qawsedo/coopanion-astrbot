@@ -2,14 +2,14 @@ import type { ProviderModule, ProviderInstance } from 'cortico/providers/base.ts
 import { BaseProvider } from 'cortico/providers/base.ts';
 import { GenerationError, unknownMeters, type GenerateOptions, type Generation, type ProviderAttempt } from 'cortico/core/generation.ts';
 import { createResponse, type Request } from 'cortico/protocol/open-responses/index.ts';
-import { AstrBotClient, BridgeError, type DesktopReplyBlock, type MediaHandoff } from './client.ts';
+import { ASTRBOT_BRIDGE_CLIENT_RESOURCE, AstrBotClient, BridgeError, type DesktopReplyBlock, type MediaHandoff } from './client.ts';
 import { astrbotText } from './strings.ts';
 
 export const ASTRBOT = {
   id: 'astrbot',
   title: 'AstrBot',
   description: 'Shared desktop conversation through AstrBot.',
-  describe: { protocols: ['astrbot-bridge-v4'], auth: ['api-key'], local: false, input: ['text', 'image'] },
+  describe: { protocols: ['astrbot-bridge-v5'], auth: ['api-key'], local: false, input: ['text', 'image'] },
   defaultBaseUrl: 'https://astrbot-desktop.axxdww.top/v1',
   reasoningTiers: [],
   serviceTiers: [],
@@ -26,7 +26,9 @@ export const ASTRBOT = {
   create(name, entry, host): ProviderInstance {
     const token = entry.secret ? host.secret(entry.secret) : '';
     const media = host.resource?.<MediaHandoff | null>('media-handoff', () => null) ?? null;
-    const client = new AstrBotClient(entry.baseUrl, token, fetch, media);
+    const client = host.resource?.(ASTRBOT_BRIDGE_CLIENT_RESOURCE,
+      () => new AstrBotClient(entry.baseUrl, token, fetch, media))
+      ?? new AstrBotClient(entry.baseUrl, token, fetch, media);
     return { client: new AstrBotProvider(name, client), listModels: async () => [{ id: 'astrbot', displayName: 'AstrBot' }] };
   },
 } satisfies ProviderModule;
@@ -101,4 +103,5 @@ class AstrBotProvider extends BaseProvider {
 }
 
 export const ASTRBOT_PROVIDER = ASTRBOT;
+export { ASTRBOT_BRIDGE_CLIENT_RESOURCE, ASTRBOT_BRIDGE_PROTOCOL_VERSION, AstrBotClient, BridgeError, type DesktopReplyBlock } from './client.ts';
 export default ASTRBOT;

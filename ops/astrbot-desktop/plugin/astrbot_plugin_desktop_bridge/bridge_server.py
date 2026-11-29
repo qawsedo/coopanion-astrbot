@@ -2,6 +2,7 @@ import asyncio
 import hmac
 import json
 from uuid import uuid4
+from uuid import UUID
 
 from aiohttp import web
 
@@ -10,11 +11,12 @@ from .bridge_requests import MAX_MEDIA_BYTES, RequestRegistry
 
 
 class BridgeServer:
-    def __init__(self, config, backend, *, timeout=REQUEST_TIMEOUT_SECONDS):
+    def __init__(self, config, backend, *, timeout=REQUEST_TIMEOUT_SECONDS, proactive_timeout=20):
         self.config = config
         self.backend = backend
         self.registry = getattr(backend, 'registry', None) or RequestRegistry()
         self.timeout = timeout
+        self.proactive_timeout = proactive_timeout
         self.runner = None
         self.port = None
         self.session_lock = asyncio.Lock()
@@ -98,10 +100,50 @@ class BridgeServer:
         return web.json_response({'attachmentId': attachment_id, 'mimeType': attachment.mime_type,
             'size': len(attachment.content)}, status=201, headers={'Cache-Control': 'no-store'})
 
+    def proactive_queue(self):
+        if not self.config.enable_proactive_messages:
+            raise BridgeError('proactive_disabled', 409)
+        return self.registry.proactive
+
+    async def poll_proactive(self, request):
+        client_id = request.query.get('client_id', '')
+        try:
+            if str(UUID(client_id)) != client_id:
+                raise ValueError
+        except (ValueError, AttributeError):
+            raise BridgeError('invalid_request', 400) from None
+        message = await self.proactive_queue().poll(
+            self.config.shared_session_id, client_id, wait_seconds=self.proactive_timeout,
+        )
+        return web.json_response({'message': message}, headers={'Cache-Control': 'no-store'})
+
+    async def ack_proactive(self, request):
+        if request.content_type != 'application/json':
+            raise BridgeError('invalid_request', 400)
+        body = await request.read()
+        if len(body) > 4096:
+            raise BridgeError('request_too_large', 413)
+        payload = json.loads(body)
+        if not isinstance(payload, dict) or set(payload) != {'client_id', 'message_id'}:
+            raise BridgeError('invalid_request', 400)
+        client_id = payload['client_id']
+        try:
+            if not isinstance(client_id, str) or str(UUID(client_id)) != client_id:
+                raise ValueError
+        except (ValueError, AttributeError):
+            raise BridgeError('invalid_request', 400) from None
+        message_id = payload['message_id']
+        if not isinstance(message_id, str) or not 1 <= len(message_id) <= 64:
+            raise BridgeError('invalid_request', 400)
+        acknowledged = self.proactive_queue().ack(self.config.shared_session_id, client_id, message_id)
+        return web.json_response({'acknowledged': acknowledged}, headers={'Cache-Control': 'no-store'})
+
     async def start(self, *, port=None):
         application = web.Application(client_max_size=MAX_MEDIA_BYTES, middlewares=[self.middleware])
         application.router.add_get('/v1/health', self.health)
         application.router.add_post('/v1/chat', self.chat)
+        application.router.add_get('/v1/proactive/poll', self.poll_proactive)
+        application.router.add_post('/v1/proactive/ack', self.ack_proactive)
         application.router.add_post('/v1/media', self.upload_media)
         application.router.add_get('/v1/media/{attachment_id}', self.media)
         self.runner = web.AppRunner(application, access_log=None, handler_cancellation=True, shutdown_timeout=2)

@@ -60,16 +60,6 @@ const de: Translation<CoreText> = {
     gotName: (name: string) => `${name}, gemerkt!`,
     askSource: 'Wie hast du von mir erfahren?',
     sourceThanks: 'Ach so. Coo...',
-    askPersona: 'Was meinst du, wie soll ich sein...',
-    personas: {
-      coo: { label: 'Klein und neugierig', line: 'Was ist das? Ich schau mal nach. Coo...' },
-      grail: { label: 'Anhänglich und gierig', line: 'Was isst du da? Gib mir auch einen Bissen. Coo...' },
-      forge: { label: 'Zuverlässig und tüchtig', line: "Was gibt's zu tun? Überlass das mir, dauert nicht lange. Coo." },
-      heart: { label: 'Lebhaft und immer da', line: 'Da bin ich! Ich leiste dir den ganzen Tag Gesellschaft. Coo!' },
-      winter: { label: 'Still und wortkarg', line: '...Mm. Coo.' },
-      whale: { label: 'DeepSeek Chan', line: 'Willkommen zurück! Was ist das? Lass mal sehen. Coo...' },
-    },
-    dressHint: { text: 'Die Farben kannst du unter Outfit ändern', dress: 'Outfit' },
     askRoam: 'Soll ich meistens ruhig oder lebhaft sein? Klick eine Karte an, um zu sehen, was ich dann mache.',
     roam: {
       off: { label: 'Bleibt stehen', level: 'Niedrig', line: 'Dann bleibe ich stehen und bewege mich, wenn du mich rufst.' },
@@ -118,9 +108,8 @@ const de: Translation<CoreText> = {
     gotIt: 'Verstanden',
     buttons: 'Bleib mit dem Mauszeiger auf mir, dann erscheinen ein paar Schaltflächen neben mir; ein Rechtsklick zeigt dieselben, dazu Einstellungen, Pause und Beenden. Such dir die aus, die du am meisten brauchst; in den Einstellungen kannst du sie später ändern.',
     ok: 'OK',
-    persona: 'Wie ich bin und wie ich rede, steht auf der Seite System-Prompt im Einstellungsfenster. Um mich zu ändern, bearbeite es dort, oder sag es mir einfach, dann ändere ich es selbst.',
-    personaMark: 'System-Prompt',
-    personaOk: 'Alles klar',
+    astrbotAuthority: 'AstrBot verwaltet die Gesprächs-Persona und das dauerhafte Memory. Coos Aussehen kannst du weiterhin unter Outfit wählen.',
+    authorityOk: 'Alles klar',
     finish: MAC
       ? 'Alles bereit! Mein Symbol ist auch in der Menüleiste; klick darauf, um Einstellungen zu ändern.'
       : process.platform === 'linux'

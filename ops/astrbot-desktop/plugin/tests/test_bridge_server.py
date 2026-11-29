@@ -1,4 +1,5 @@
 import asyncio
+from dataclasses import replace
 import sys
 import unittest
 from pathlib import Path
@@ -8,7 +9,7 @@ from aiohttp import ClientSession
 PLUGIN_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PLUGIN_ROOT))
 
-from astrbot_plugin_desktop_bridge.bridge_protocol import BridgeConfig
+from astrbot_plugin_desktop_bridge.bridge_protocol import BridgeConfig, PROTOCOL_VERSION
 from astrbot_plugin_desktop_bridge.bridge_requests import RequestRegistry
 from astrbot_plugin_desktop_bridge.bridge_server import BridgeServer
 
@@ -44,6 +45,7 @@ class BridgeServerTests(unittest.IsolatedAsyncioTestCase):
         self.server = BridgeServer(
             BridgeConfig("127.0.0.1", 0, self.token, self.session_id),
             self.backend,
+            proactive_timeout=0.05,
         )
         await self.server.start(port=0)
         self.base_url = f"http://127.0.0.1:{self.server.port}"
@@ -218,7 +220,77 @@ class BridgeServerTests(unittest.IsolatedAsyncioTestCase):
             headers={"Authorization": f"Bearer {self.token}"},
         )
         self.assertEqual(response.status, 200)
-        self.assertEqual((await response.json())["protocolVersion"], 4)
+        self.assertEqual((await response.json())["protocolVersion"], PROTOCOL_VERSION)
+
+    async def test_proactive_poll_delivers_to_each_online_client_until_each_acknowledges(self):
+        self.server.config = replace(self.server.config, enable_proactive_messages=True)
+        queue = self.server.registry.proactive
+        client_a = "550e8400-e29b-41d4-a716-446655440001"
+        client_b = "550e8400-e29b-41d4-a716-446655440002"
+        queue.register_client(self.session_id, client_a)
+        queue.register_client(self.session_id, client_b)
+        message_id = queue.enqueue(self.session_id, [{"type": "text", "text": "hello"}])
+        headers = {"Authorization": f"Bearer {self.token}"}
+
+        poll_a = await self.client.get(
+            f"{self.base_url}/v1/proactive/poll?client_id={client_a}", headers=headers,
+        )
+        self.assertEqual(poll_a.status, 200)
+        self.assertEqual((await poll_a.json())["message"], {
+            "id": message_id, "blocks": [{"type": "text", "text": "hello"}],
+        })
+        ack_a = await self.client.post(
+            f"{self.base_url}/v1/proactive/ack",
+            json={"client_id": client_a, "message_id": message_id}, headers=headers,
+        )
+        self.assertEqual(ack_a.status, 200)
+        self.assertTrue((await ack_a.json())["acknowledged"])
+
+        poll_b = await self.client.get(
+            f"{self.base_url}/v1/proactive/poll?client_id={client_b}", headers=headers,
+        )
+        self.assertEqual((await poll_b.json())["message"]["id"], message_id)
+        ack_b = await self.client.post(
+            f"{self.base_url}/v1/proactive/ack",
+            json={"client_id": client_b, "message_id": message_id}, headers=headers,
+        )
+        self.assertTrue((await ack_b.json())["acknowledged"])
+
+        empty = await self.client.get(
+            f"{self.base_url}/v1/proactive/poll?client_id={client_a}", headers=headers,
+        )
+        self.assertEqual((await empty.json())["message"], None)
+
+    async def test_proactive_routes_reject_requests_without_the_bridge_token(self):
+        client_id = "550e8400-e29b-41d4-a716-446655440001"
+        poll = await self.client.get(f"{self.base_url}/v1/proactive/poll?client_id={client_id}")
+        ack = await self.client.post(
+            f"{self.base_url}/v1/proactive/ack",
+            json={"client_id": client_id, "message_id": "message"},
+        )
+
+        self.assertEqual(poll.status, 401)
+        self.assertEqual(ack.status, 401)
+
+    async def test_proactive_poll_rejects_requests_while_disabled(self):
+        client_id = "550e8400-e29b-41d4-a716-446655440001"
+        response = await self.client.get(
+            f"{self.base_url}/v1/proactive/poll?client_id={client_id}",
+            headers={"Authorization": f"Bearer {self.token}"},
+        )
+
+        self.assertEqual(response.status, 409)
+        self.assertEqual((await response.json())["error"]["code"], "proactive_disabled")
+
+    async def test_proactive_poll_rejects_a_noncanonical_client_id(self):
+        self.server.config = replace(self.server.config, enable_proactive_messages=True)
+        response = await self.client.get(
+            f"{self.base_url}/v1/proactive/poll?client_id=desktop-a",
+            headers={"Authorization": f"Bearer {self.token}"},
+        )
+
+        self.assertEqual(response.status, 400)
+        self.assertEqual((await response.json())["error"]["code"], "invalid_request")
 
     async def test_queue_limit_returns_busy_and_does_not_dispatch_overflow(self):
         first = asyncio.create_task(self.post_chat("first"))

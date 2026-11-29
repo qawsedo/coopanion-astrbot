@@ -60,16 +60,6 @@ const ja: Translation<CoreText> = {
     gotName: (name: string) => `${name}、覚えたよ！`,
     askSource: 'ぼくのこと、どこで知ったの？',
     sourceThanks: 'そっか、なるほどね、クー…',
-    askPersona: 'ぼく、どんな子がいいと思う…？',
-    personas: {
-      coo: { label: '小さくて好奇心旺盛', line: 'これなに？ちょっとのぞいてみるね、クー…' },
-      grail: { label: '甘えんぼうで欲ばり', line: 'なに食べてるの？あたしにもひと口ちょうだい、クー…' },
-      forge: { label: '頼もしくて手際がいい', line: '何する？任せて、すぐ終わらせるよ、クー。' },
-      heart: { label: '元気でいつもそばに', line: '来たよ！今日もずっとそばにいるね、クー！' },
-      winter: { label: '静かで無口', line: '……うん、クー。' },
-      whale: { label: 'DeepSeekちゃん', line: 'おかえり！これなに？ちょっと見せて、クー…' },
-    },
-    dressHint: { text: '配色は 着せ替え で変えられるよ', dress: '着せ替え' },
     askRoam: 'ふだんは静かにしてるのと、元気に動き回るの、どっちがいい？クリックしてみて、どうするか見せるね。',
     roam: {
       off: { label: 'じっとする', level: '低', line: 'じゃあおとなしく立ってて、呼ばれたら動くね。' },
@@ -118,9 +108,8 @@ const ja: Translation<CoreText> = {
     gotIt: 'わかった',
     buttons: 'ぼくにポインターを乗せると、横にボタンがいくつか出てくるよ。右クリックしても同じボタンに、設定・一時停止・終了が加わるだけ。よく使うものを選んでね。あとから設定でも変えられるよ。',
     ok: 'うん',
-    persona: 'ぼくの性格や話し方は、設定ウィンドウの「システムプロンプト」ページに書いてあるよ。変えたいときはそこで書き換えるか、ぼくに直接言ってくれれば自分で書き換えるね。',
-    personaMark: 'システムプロンプト',
-    personaOk: 'わかった',
+    astrbotAuthority: '会話のPersonaと永続MemoryはAstrBotが管理します。Cooの外見は着せ替えページで選べます。',
+    authorityOk: 'わかった',
     finish: MAC
       ? '準備できたよ！メニューバーにもぼくのアイコンがあるから、設定を変えたいときはそこをクリックしてね。'
       : process.platform === 'linux'

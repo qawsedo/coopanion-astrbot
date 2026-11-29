@@ -11,6 +11,7 @@ module.exports = {
   trayClickThroughTip: 'Coopanion (los clics atraviesan a Coo)',
   trayRestart: 'Reiniciar',
   trayQuit: 'Salir',
+  memoryCleanupFailed: 'No se pudieron eliminar algunos archivos antiguos de memoria local. Coopanion usa la Persona y la memoria de AstrBot; se volverá a intentar al iniciar.',
 
   coreFailed: (times, code, logFile) => `El Core se cerró ${times} veces en 5 minutos (código de salida ${code}) y ya no se reinicia. Si la app se acaba de actualizar, elige «Salir» en el menú de la bandeja y vuelve a abrir Coopanion. Registro: ${logFile}`,
   coreIncomplete: (url, logFile) => `Faltan archivos de Coopanion, así que el Core no puede iniciarse. Descarga el instalador completo desde ${url} e instálalo en la misma carpeta; la configuración, las API Keys, los prompts y la memoria se conservan. Registro: ${logFile}`,

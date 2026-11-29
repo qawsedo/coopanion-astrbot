@@ -6,11 +6,6 @@
  */
 import { act } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { CORMINI_CONTEXT_DEFAULTS, Cormini } from '../vendor/cortico/bots/cormini/persona/persona.ts';
-import { coopanionPersona } from '../core/persona.ts';
 import { Lifecycle } from '../console/base/lifecycle.ts';
 import { createConsoleUi } from '../console/base/ui/index.ts';
 import { contextGauge } from '../console/features/chat/context.ts';
@@ -19,39 +14,10 @@ import { S } from '../console/features/chat/strings.ts';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-const policy = CORMINI_CONTEXT_DEFAULTS;
+const policy = { maxTokens: 128_000, softRatio: 0.25 };
 const statusAt = (estTokens, hardTokens = null) => ({
   loop: { estTokens, lastTruncateAt: null, context: { hardTokens } },
   context: { maxTokens: policy.maxTokens, softRatio: policy.softRatio },
-});
-
-it('is full where Coo’s Persona asks for the handoff, or at the model’s input limit when that is lower', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'coo-ring-'));
-  try {
-    const persona = new (coopanionPersona(Cormini))({ memoryDir: dir, context: () => policy });
-    let estTokens = 0;
-    let asked = 0;
-    persona.attach({
-      sessionInfo: (id) => ({ id, running: 0, snapshot: null, estTokens, hardTokens: null }),
-      injectInternal: () => {},
-      requestContextHandoff: () => { asked++; return true; },
-    });
-    const full = contextGauge(statusAt(0)).handoffAt;
-    estTokens = Math.floor(full);
-    persona.onBatchEnd();
-    persona.onBatchEnd();
-    expect(asked).toBe(0);
-    estTokens = Math.floor(full) + 1;
-    // the first batch end past the mark reminds Coo to take notes, the next asks for the handoff
-    persona.onBatchEnd();
-    expect(asked).toBe(0);
-    persona.onBatchEnd();
-    expect(asked).toBe(1);
-
-    expect(contextGauge(statusAt(0, full - 1000)).handoffAt).toBe(full - 1000);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
 });
 
 let sockets;

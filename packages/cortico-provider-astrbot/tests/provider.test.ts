@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { createServer, type Server } from 'node:http';
-import { ASTRBOT } from '../src/index.ts';
+import { ASTRBOT, ASTRBOT_BRIDGE_PROTOCOL_VERSION } from '../src/index.ts';
 import { nullLogger } from 'cortico/core/util.ts';
 import type { LLMProviderEntry } from 'cortico/core/types.ts';
 import type { Request } from 'cortico/protocol/open-responses/index.ts';
@@ -33,6 +33,10 @@ function provider(url: string) {
 const request = (input: Request['input']): Request => ({ model: 'astrbot', input } as Request);
 
 describe('AstrBot provider', () => {
+  it('declares bridge protocol v5', () => {
+    expect(ASTRBOT.describe?.protocols).toEqual(['astrbot-bridge-v5']);
+  });
+
   it('returns the shared bridge reply and keeps the endpoint model fixed', async () => {
     const fake = await bridge((_method, _path, body) => {
       const payload = JSON.parse(body);
@@ -119,14 +123,14 @@ describe('AstrBot provider', () => {
   });
 
   it('uses health only for a successful diagnostic', async () => {
-    const fake = await bridge((_method, _path) => ({ data: { protocolVersion: 4, pluginVersion: '0.3.0', providerAvailable: true } }));
+    const fake = await bridge((_method, _path) => ({ data: { protocolVersion: ASTRBOT_BRIDGE_PROTOCOL_VERSION, pluginVersion: '0.4.0', providerAvailable: true } }));
     const result = await provider(fake.url).respond(request('probe'), { diagnostic: true });
     expect(result.response.status).toBe('completed');
     expect(fake.seen).toEqual(['GET /v1/health ']);
   });
 
   it('reports an unavailable model provider as a failed diagnostic', async () => {
-    const fake = await bridge((_method, _path) => ({ data: { protocolVersion: 4, pluginVersion: '0.3.0', providerAvailable: false } }));
+    const fake = await bridge((_method, _path) => ({ data: { protocolVersion: ASTRBOT_BRIDGE_PROTOCOL_VERSION, pluginVersion: '0.4.0', providerAvailable: false } }));
     await expect(provider(fake.url).respond(request('probe'), { diagnostic: true })).rejects.toThrow(/no available model provider/i);
     expect(fake.seen).toEqual(['GET /v1/health ']);
   });

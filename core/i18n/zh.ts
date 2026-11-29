@@ -72,18 +72,6 @@ export default {
     gotName: (name: string) => `${name}，记住啦！`,
     askSource: '你是从哪里认识我的？',
     sourceThanks: '原来是这样，库...',
-    askPersona: '你觉得我应该是...',
-    /** 人设卡片:卡片上的字,点到时 Coo 说的话 */
-    personas: {
-      coo: { label: '小小的、好奇的', line: '这是什么？我凑过去看一眼，库...' },
-      grail: { label: '黏人的、贪心的', line: '你在吃什么呀？也分我一口嘛，库...' },
-      forge: { label: '靠谱的、干练的', line: '要做什么？交给我，一会儿就好，库。' },
-      heart: { label: '活泼的、陪伴的', line: '我来啦！今天也一直陪着你，库！' },
-      winter: { label: '安静的、沉默的', line: '……嗯，库。' },
-      whale: { label: 'DeepSeek 大肥鱼', line: '欢迎回来！这是什么？让我看看，库...' },
-    },
-    /** 确认按钮旁的一行;`dress` 是设置窗口里装扮页的名字,画在图标后 */
-    dressHint: { text: '配色可以在 装扮 中替换', dress: '装扮' },
     askRoam: '平时我该安静一点，还是活泼一点？点一下，看看我会怎样。',
     /** 三张卡片:名字、活跃程度、点到时 Coo 说的话 */
     roam: {
@@ -135,10 +123,8 @@ export default {
     gotIt: '知道了',
     buttons: '鼠标停在我身上，旁边会冒出几个按钮；右键我也是这几个，再加上设置、暂停和退出。挑几个你常用的吧，以后在设置里也能改。',
     ok: '好',
-    persona: '我是什么性子、怎么说话，都写在设置窗口的「系统提示词」页里。想让我换个样子，可以去那里改；直接告诉我也行，我自己来改。',
-    /** persona 那句里用主题色标出的词 */
-    personaMark: '系统提示词',
-    personaOk: '明白了',
+    astrbotAuthority: '对话人格和持久记忆由 AstrBot 管理。桌宠外观仍可在装扮页选择。',
+    authorityOk: '明白了',
     finish: MAC
       ? '都准备好啦！菜单栏里也有我的图标，想改设置点它就行。'
       : process.platform === 'linux'

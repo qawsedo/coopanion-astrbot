@@ -253,8 +253,6 @@ const SELF_UPDATE = !STEAM && !PORTABLE && canUpdate();
 
 const userData = app.getPath('userData');
 const shimDir = join(__dirname, 'shims');
-/** MinGit's command directory in the Windows build (scripts/pack.ts). */
-const MINGIT = join(APP_ROOT, 'mingit', 'cmd');
 /** The pet window's command: it gets the switches the app was started with, so a Chromium switch on the shortcut reaches it too. */
 const petHost = [process.execPath, ...app.isPackaged ? [] : [APP_ROOT], ...process.argv.slice(app.isPackaged ? 1 : 2).filter((a) => a.startsWith('--')), '--pet-host'];
 
@@ -298,8 +296,7 @@ const core = new CoreHost({
     ...PORTABLE || !LINKS ? { pnpm_config_node_linker: 'hoisted' } : {},
     // extension installs call `corepack pnpm`, and the build scripts pnpm runs call `node`; the shims (.cmd on Windows) run
     // the bundled pnpm and those scripts on this runtime.
-    // The Windows build carries MinGit (scripts/pack.ts), ahead of any other git, for the history of Coo's workspace
-    PATH: [shimDir, ...existsSync(MINGIT) ? [MINGIT] : [], process.env.PATH ?? ''].join(delimiter),
+    PATH: [shimDir, process.env.PATH ?? ''].join(delimiter),
     CORTICO_NODE_EXE: process.execPath,
     CORTICO_PNPM_CJS: join(APP_ROOT, 'node_modules', 'pnpm', 'bin', 'pnpm.cjs'),
     // reported with the usage statistics (core/telemetry.ts)
@@ -697,6 +694,10 @@ core.on('ready', ({ language: next }) => {
   if (updateStep) core.send({ type: 'companion:update', step: updateStep });
 });
 core.on('language', followLanguage);
+core.on('memory-cleanup', () => {
+  const message = T().memoryCleanupFailed;
+  if (Notification.isSupported()) new Notification({ title: 'Coopanion', body: message, icon: WINDOW_ICON }).show();
+});
 // The saved preference reaches the main process before the first update check.
 core.on('auto-update', (enabled) => {
   if (!SELF_UPDATE) return;

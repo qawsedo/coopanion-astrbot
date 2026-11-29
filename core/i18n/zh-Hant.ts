@@ -60,16 +60,6 @@ const zhHant: Translation<CoreText> = {
     gotName: (name: string) => `${name}，記住囉！`,
     askSource: '你是從哪裡認識我的？',
     sourceThanks: '原來是這樣，庫...',
-    askPersona: '你覺得我應該是...',
-    personas: {
-      coo: { label: '小小的、好奇的', line: '這是什麼？我湊過去看一眼，庫...' },
-      grail: { label: '黏人的、貪心的', line: '你在吃什麼呀？也分我一口嘛，庫...' },
-      forge: { label: '可靠的、幹練的', line: '要做什麼？交給我，一下就好，庫。' },
-      heart: { label: '活潑的、陪伴的', line: '我來啦！今天也一直陪著你，庫！' },
-      winter: { label: '安靜的、沉默的', line: '……嗯，庫。' },
-      whale: { label: 'DeepSeek 大肥魚', line: '歡迎回來！這是什麼？讓我看看，庫...' },
-    },
-    dressHint: { text: '配色可以在 裝扮 中替換', dress: '裝扮' },
     askRoam: '平常我該安靜一點，還是活潑一點？點一下，看看我會怎樣。',
     roam: {
       off: { label: '不亂動', level: '低', line: '那我就乖乖站著，你叫我我再動。' },
@@ -118,9 +108,8 @@ const zhHant: Translation<CoreText> = {
     gotIt: '知道了',
     buttons: '滑鼠停在我身上，旁邊會冒出幾個按鈕；在我身上按右鍵也是這幾個，再加上設定、暫停和結束。挑幾個你常用的吧，之後在設定裡也能改。',
     ok: '好',
-    persona: '我是什麼個性、怎麼說話，都寫在設定視窗的「系統提示詞」頁裡。想讓我換個樣子，可以去那裡改；直接告訴我也行，我自己來改。',
-    personaMark: '系統提示詞',
-    personaOk: '明白了',
+    astrbotAuthority: '對話人格和持久記憶由 AstrBot 管理。桌寵外觀仍可在裝扮頁選擇。',
+    authorityOk: '明白了',
     finish: MAC
       ? '都準備好囉！選單列裡也有我的圖示，想改設定點它就好。'
       : process.platform === 'linux'
