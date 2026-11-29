@@ -224,6 +224,8 @@ In **Usage & cost → By World**, a shared request’s tokens and cost are split
 
 Pause / resume and the switch to **Advanced mode** are at the bottom of the sidebar. Advanced mode adds the **Model connections**, Persona, Memory, **Console** and **Diagnostics** pages. Model connections is where you change models, adjust reasoning effort, add other compatible services, enter prices for services without built-in ones and install provider extensions.
 
+The **Persona & Memory** group also has an **AstrBot memory** page. It reads memories, tags, notes, profiles and process records from Angel Memory; it does not change them. Install the Coopanion memory read-only plugin in AstrBot, set its dedicated token, set `COOPANION_ASTRBOT_MEMORY_TOKEN` in the Core environment and route `/memory/*` to the plugin on the private Docker network.
+
 Settings show operation errors beside the initiating control. If that control is no longer visible, the error uses a bottom notification. Read failures stay in the affected content region; refresh failures preserve loaded data and edits until a successful retry. Diagnostics report connection, event and log failures separately. Saving an avatar or name, pausing Coo and cancelling an alarm use the updated state as confirmation.
 
 ### World extensions

@@ -102,6 +102,20 @@ await esbuild.build({
   logLevel: 'warning',
 });
 
+const MEMORY_PANEL_OUT = join(ROOT, 'build', 'panels', 'astrbot-memory');
+removeTree(MEMORY_PANEL_OUT);
+await esbuild.build({
+  entryPoints: [{ in: join(WINDOW, 'features', 'astrbot-memory', 'index.ts'), out: 'webui' }],
+  outdir: MEMORY_PANEL_OUT,
+  bundle: true,
+  format: 'esm',
+  target: 'es2022',
+  platform: 'browser',
+  minify: true,
+  sourcemap: true,
+  logLevel: 'warning',
+});
+
 // the settings window: one ES module bundle (the CSS it imports becomes index.css), its stylesheet, the page.
 // The version and COOPANION_CHANNEL go in for the release check in the title bar.
 const { version } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { version: string };

@@ -78,7 +78,7 @@ describe('automatic updates', () => {
   it('uses the release page for the selected source channel', () => {
     expect(releasesUrl('gitee')).toBe('https://gitee.com/y-l-w/astrbot-coopanion/releases');
     expect(releasesUrl('github')).toBe('https://github.com/Pal-AI-Lab/Coopanion/releases/latest');
-    expect(releasesUrl('github-custom')).toBe('https://github.com/a-lab-lab/coopanion-astrbot/releases/latest');
+    expect(releasesUrl('github-custom')).toBe('https://github.com/qawsedo/coopanion-astrbot/releases/latest');
   });
 
   it('downloads by default and installs once on quit, preserving the restart choice', async () => {

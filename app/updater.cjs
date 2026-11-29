@@ -16,7 +16,7 @@ const { dirname, join } = require('node:path');
 
 const RELEASES_URL = 'https://github.com/Pal-AI-Lab/Coopanion/releases/latest';
 const GITEE_RELEASES_URL = 'https://gitee.com/y-l-w/astrbot-coopanion/releases';
-const CUSTOM_GITHUB_RELEASES_URL = 'https://github.com/a-lab-lab/coopanion-astrbot/releases/latest';
+const CUSTOM_GITHUB_RELEASES_URL = 'https://github.com/qawsedo/coopanion-astrbot/releases/latest';
 /** Releases come out at most a few times a day; a run left open for days still hears of them the same day. */
 const CHECK_EVERY_MS = 6 * 3600_000;
 

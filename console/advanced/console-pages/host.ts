@@ -581,7 +581,8 @@ export class ConsolePageHost {
     const back = this.backFor === pageId;
     const capabilities = this.snapshot?.framework?.capabilities ?? {};
     const extensionDetails = page.kind === 'world' && capabilities.extensions === true;
-    const key = JSON.stringify([items, page.label, page.kind, page.availability, page.badges, page.agentVisible, page.prefixDrifted, page.reason, page.links, back, extensionDetails]);
+    const memoryDescription = page.kind === 'memory' ? page.panels?.find((panel) => panel.description)?.description : undefined;
+    const key = JSON.stringify([items, page.label, page.kind, page.availability, page.badges, page.agentVisible, page.prefixDrifted, page.reason, page.links, memoryDescription, back, extensionDetails]);
     if (this.tabs && this.tabs.pageId === pageId && this.tabs.key === key) {
       this.tabs.bar.setValue(activePanel ?? '');
       return;
@@ -596,7 +597,7 @@ export class ConsolePageHost {
     head.classList.toggle('is-world', page.kind === 'world');
     const row = ui.h('div', 'pagetitle-row');
     // 人格与记忆页以用途作标题，实现名作小注；其余页仍用声明的名字。
-    const purpose = page.kind === 'persona' ? S.personaTitle : page.kind === 'memory' ? S.memoryTitle : null;
+    const purpose = page.kind === 'persona' ? S.personaTitle : page.kind === 'memory' && !memoryDescription ? S.memoryTitle : null;
     const title = ui.h('h1', 'pagetitle', purpose ?? page.label);
     if (purpose) title.appendChild(ui.h('span', 'pagetitle-name', page.label));
     // A World page opened from the World list leads back to it.
@@ -651,7 +652,7 @@ export class ConsolePageHost {
     if (page.kind === 'world' && badges.children.length) {
       head.append(pageBadges(this.deps.doc, this.deps.overlayHost, signal, Array.from(badges.children) as HTMLElement[]));
     }
-    if (page.kind === 'memory') head.appendChild(ui.h('p', 'pagedesc', S.memoryDesc));
+    if (page.kind === 'memory') head.appendChild(ui.h('p', 'pagedesc', memoryDescription ?? S.memoryDesc));
     chrome.append(head);
 
     if (items.length > 1) {

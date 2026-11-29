@@ -23,7 +23,7 @@ async function page(installed = true) {
   const root = mkdtempSync(join(tmpdir(), 'pet-import-'));
   const old = join(root, 'old-name');
   if (installed) {
-    cpSync(FIXTURE, old, { recursive: true });
+    cpSync(FIXTURE, old, { recursive: true, filter: () => true });
     writeFileSync(join(old, 'kept.txt'), 'original');
   }
   const importer = new PackImporter({ packDir: () => root, packs: () => figurePacks([root]).packs });
