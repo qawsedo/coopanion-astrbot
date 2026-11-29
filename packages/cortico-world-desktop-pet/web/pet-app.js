@@ -482,6 +482,7 @@ function onOrder(m) {
     case 'type': openTyping(); break;
     case 'throughPause': pauseHeld = m.on === true; stepLend(); break;
     case 'say': dropAsks(); queue.push({ kind: 'say', id: m.id, beats: m.beats, i: -1 }); holdRoam(20); break;
+    case 'play-audio': dropAsks(); queue.push({ kind: 'audio', id: m.id, resourceId: m.resourceId, url: m.url }); holdRoam(20); break;
     case 'ask': dropAsks(); queue.push({ kind: 'ask', id: m.id, question: m.question, options: m.options || [], own: m.own !== false }); holdRoam(20); break;
     case 'confirm': dropAsks(); rushLines(); queue.push({ kind: 'ask', confirm: true, id: m.id, question: m.question, options: m.options, own: false }); holdRoam(20); break;
     case 'walk': walk(m); break;
@@ -680,6 +681,7 @@ function startItem(it) {
   item = it;
   if (it.kind === 'say' || it.kind === 'ask') answerLines(it);
   if (it.kind === 'dialog') { openDialog(it); return; }
+  if (it.kind === 'audio') { playExternalAudio(it); return; }
   if (it.kind === 'ask') {
     openBubble('ask', `${sideColumn(t('bubble.close'))}<p class="b-text"></p><div class="b-opts" hidden></div>`);
     bubble.querySelector('.b-close').addEventListener('click', () => dismissAsk());
@@ -692,6 +694,32 @@ function startItem(it) {
       it.pinX = a.x; it.pinY = a.y;
       send({ t: 'confirm-shown', id: it.id });
     }
+  }
+}
+
+function finishExternalAudio(it, result) {
+  if (item !== it) return;
+  it.player?.pause();
+  if (it.objectUrl) URL.revokeObjectURL(it.objectUrl);
+  send({ t: result, id: it.id, resourceId: it.resourceId });
+  item = null;
+}
+
+async function playExternalAudio(it) {
+  try {
+    const response = await fetch(it.url);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    it.objectUrl = URL.createObjectURL(await response.blob());
+    const player = new Audio(it.objectUrl);
+    it.player = player;
+    player.volume = prefs.sound ? 1 : 0;
+    player.addEventListener('ended', () => finishExternalAudio(it, 'audio-ended'), { once: true });
+    player.addEventListener('error', () => finishExternalAudio(it, 'audio-failed'), { once: true });
+    await player.play();
+    if (item === it) send({ t: 'audio-started', id: it.id });
+  } catch (error) {
+    console.error('桌宠收到的语音无法播放:', error);
+    finishExternalAudio(it, 'audio-failed');
   }
 }
 
@@ -791,6 +819,7 @@ function hushForTalkKey(down) {
   talkKeyDown = down;
   if (!down) return;
   speech.stop();
+  if (item?.kind === 'audio') finishExternalAudio(item, 'audio-ended');
   for (const q of [item, ...queue]) if (q) q.hushed = true;
 }
 

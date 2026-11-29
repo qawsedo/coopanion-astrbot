@@ -15,6 +15,7 @@ module.exports = {
   trayClickThroughTip: 'Coopanion (clicks pass through Coo)',
   trayRestart: 'Restart',
   trayQuit: 'Quit',
+  memoryCleanupFailed: 'Some old local Memory files could not be deleted. Coopanion is using AstrBot Persona and Memory; cleanup will be retried next time.',
 
   /** The Core exited too often within 5 minutes and is not restarted; shown as a notification and in an error box. */
   coreFailed: (times, code, logFile) => `The Core exited ${times} times within 5 minutes (exit code ${code}) and is no longer restarted. If the app was just updated, choose Quit in the tray menu and open Coopanion again. Log: ${logFile}`,

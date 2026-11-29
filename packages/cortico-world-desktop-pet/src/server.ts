@@ -54,6 +54,9 @@ const MIME: Record<string, string> = {
 const PAGES: Record<string, string> = { '/pet': 'pet.html', '/dress': 'dress.html' };
 const LOOPBACK = /^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/i;
 const PORT_ATTEMPTS = 10;
+const AUDIO_TYPES = new Set(['audio/wav', 'audio/mpeg', 'audio/ogg', 'audio/webm', 'audio/mp4']);
+const AUDIO_MAX_BYTES = 10 * 1024 * 1024;
+const AUDIO_TTL_MS = 5 * 60_000;
 /**
  * A pack's files: the figure frame imports its scripts and loads its images, which this does not
  * restrict; a pack's HTML or SVG opened as a page runs in an opaque origin with no network.
@@ -108,6 +111,7 @@ export class PetServer {
   /** The pet window process sending the overlay's frames, and the overlay pages watching. */
   private overlaySource: WebSocket | null = null;
   private readonly overlayViewers = new Set<WebSocket>();
+  private readonly audioResources = new Map<string, { bytes: Buffer; mime: string; timer: NodeJS.Timeout }>();
   /** What the source was last told. */
   private overlayTold: boolean | null = null;
   private boundPort = 0;
@@ -182,6 +186,8 @@ export class PetServer {
     this.dressers.clear();
     this.overlaySource = null;
     this.overlayViewers.clear();
+    for (const audio of this.audioResources.values()) clearTimeout(audio.timer);
+    this.audioResources.clear();
     this.wss?.close();
     this.wss = null;
     const http = this.http;
@@ -198,6 +204,24 @@ export class PetServer {
     if (!this.petConnected) return false;
     this.pet!.send(JSON.stringify(msg));
     return true;
+  }
+
+  publishAudio(bytes: Uint8Array, mime: string): { id: string; url: string } {
+    if (!AUDIO_TYPES.has(mime) || bytes.length === 0 || bytes.length > AUDIO_MAX_BYTES)
+      throw new Error('Audio resource is invalid');
+    if (this.audioResources.size >= 16) throw new Error('Too many audio resources are waiting for playback');
+    const id = randomUUID();
+    const timer = setTimeout(() => this.releaseAudio(id), AUDIO_TTL_MS);
+    timer.unref();
+    this.audioResources.set(id, { bytes: Buffer.from(bytes), mime, timer });
+    return { id, url: `/api/audio/${id}` };
+  }
+
+  releaseAudio(id: string): void {
+    const audio = this.audioResources.get(id);
+    if (!audio) return;
+    clearTimeout(audio.timer);
+    this.audioResources.delete(id);
   }
 
   /** Sends to the pet page and every dressing page. */
@@ -306,6 +330,19 @@ export class PetServer {
     if (!this.allowed(req, req.method !== 'GET' && req.method !== 'HEAD')) { res.writeHead(421).end(); return; }
     const url = new URL(req.url ?? '/', 'http://x');
     const path = url.pathname;
+    const audioId = req.method === 'GET' ? path.match(/^\/api\/audio\/([0-9a-f-]{36})$/i)?.[1] : undefined;
+    if (audioId) {
+      const audio = this.audioResources.get(audioId);
+      if (!audio) { res.writeHead(404).end(); return; }
+      res.writeHead(200, {
+        'content-type': audio.mime,
+        'content-length': audio.bytes.length,
+        'cache-control': 'no-store',
+        'x-content-type-options': 'nosniff',
+      });
+      res.end(audio.bytes);
+      return;
+    }
     if (req.method === 'GET' && path === '/api/figures') {
       const importer = this.opts.importer;
       return json(res, 200, (this.opts.packs?.() ?? []).map((pack) => {

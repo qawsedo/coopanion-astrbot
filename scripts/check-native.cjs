@@ -1,12 +1,11 @@
 /**
  * Loads the native parts of a packed app (scripts/pack.ts) in the Node that runs this file: esbuild, koffi and
- * sherpa-onnx, and on Windows the app's MinGit. The release workflow runs it on an Arm runner with the Windows on
+ * and sherpa-onnx. The release workflow runs it on an Arm runner with the Windows on
  * Arm build's own Coopanion.exe, because that build is made on an x64 runner, which cannot start it.
  *
  * Run: `ELECTRON_RUN_AS_NODE=1 <unpacked app>/Coopanion.exe scripts/check-native.cjs <unpacked app>/resources/app <arch>`.
  * Prints one line per part and exits 1 when this Node is not of that architecture or a part fails.
  */
-const { execFileSync } = require('node:child_process');
 const { createRequire } = require('node:module');
 const { join, resolve } = require('node:path');
 
@@ -37,7 +36,6 @@ const checks = {
     const sherpa = load('sherpa-onnx-node');
     return `sherpa-onnx ${sherpa.version}, onnxruntime ${sherpa.onnxruntimeVersion}`;
   },
-  ...process.platform === 'win32' ? { git: () => execFileSync(join(app, 'mingit', 'cmd', 'git.exe'), ['--version'], { encoding: 'utf8' }).trim() } : {},
 };
 
 (async () => {

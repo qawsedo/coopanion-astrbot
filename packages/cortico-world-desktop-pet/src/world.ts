@@ -401,6 +401,10 @@ interface SpeechJob {
   cancels: number;
 }
 
+export type ExternalMessageBlock =
+  | { type: 'text'; text: string }
+  | { type: 'image' | 'audio'; handle: string; mimeType: string };
+
 export class DesktopPetWorld implements World {
   readonly id = DESKTOP_PET_ID;
   private host: WorldHost | null = null;
@@ -1291,6 +1295,15 @@ export class DesktopPetWorld implements World {
   private onPage(msg: PageMessage): void {
     switch (msg.t) {
       case 'figure': return this.onFigure(msg);
+      case 'audio-started':
+        this.log?.info('桌宠开始播放外部语音', { event: 'pet-audio-started' });
+        return;
+      case 'audio-ended':
+      case 'audio-failed': {
+        if (typeof msg.resourceId === 'string') this.server.releaseAudio(msg.resourceId);
+        if (msg.t === 'audio-failed') this.log?.warn('桌宠语音播放失败', { event: 'pet-audio-failed' });
+        return;
+      }
       case 'hello': {
         const s = msg.screen as { w?: unknown; h?: unknown } | undefined;
         if (s && typeof s.w === 'number' && typeof s.h === 'number') this.screen = { w: s.w, h: s.h };
@@ -2320,6 +2333,49 @@ export class DesktopPetWorld implements World {
     const w = this.windowHost?.state();
     const detail = w && w.phase !== 'running' && w.reason ? describeHostReason(this.t.window, w.reason) : null;
     return { text: this.t.notConnected(tool, detail, this.userName), failed: true };
+  }
+
+  /** Shows and archives content received from another service without sending it into the model event stream. */
+  async showExternalMessage(sourceId: string, blocks: ExternalMessageBlock[]): Promise<void> {
+    if (!sourceId || sourceId.length > 128) throw new Error('External message source ID is invalid');
+    const parsed = this.shownContent(blocks);
+    if (!parsed.ok) throw new Error(parsed.reason);
+    const host = this.host;
+    if (!host) throw new Error('Desktop-pet World is not running');
+    const since = new Date(Date.now() - 6 * 60_000).toISOString();
+    const duplicate = host.store.range({ source: this.id, fromTs: since, limit: 512 })
+      .some((event) => (event.meta as Record<string, unknown> | undefined)?.sourceId === sourceId);
+    const spoken = parsed.beats.some((beat) => beat.text || beat.actions.length || beat.anchors.length);
+    const id = nextId('s');
+    if (spoken && !this.server.sendPet({ t: 'say', id, beats: parsed.beats }))
+      throw new Error('Desktop-pet page is not connected');
+    for (const block of parsed.content) {
+      if (block.type !== 'audio' || typeof block.blobIndex !== 'number') continue;
+      const blob = parsed.blobs[block.blobIndex];
+      if (!blob || !('bytes' in blob) || !('mime' in blob)) throw new Error('External audio content is unavailable');
+      const resource = this.server.publishAudio(blob.bytes, blob.mime);
+      if (!this.server.sendPet({ t: 'play-audio', id: nextId('a'), resourceId: resource.id, url: resource.url, mimeType: blob.mime })) {
+        this.server.releaseAudio(resource.id);
+        throw new Error('Desktop-pet page is not connected');
+      }
+    }
+    void this.closeActivity();
+    const storedBeats = parsed.beats.map((beat) => ({ text: beat.text, ...moodOf(beat.actions, this.vocab()) }));
+    if (!duplicate) {
+      const cursor = await this.record({
+        kind: 'say', sourceId, beats: storedBeats, content: parsed.content,
+      }, parsed.script, parsed.blobs);
+      if (cursor === null) throw new Error('External message could not be archived');
+    }
+    if (spoken) {
+      const now = Date.now();
+      const duration = estimateSeconds(parsed.beats, this.cfg.window.bubbleSpeed,
+        this.cfg.speech.enabled ? speechTextSteps : undefined, this.cfg.window.sayBubbleHoldSec);
+      this.sayEnds = this.sayEnds.filter((line) => line.at > now);
+      const free = this.sayEnds.at(-1)?.at ?? now;
+      this.sayEnds.push({ id, at: free + duration * 1000 });
+      if (this.ask) this.setAsk(null);
+    }
   }
 
   private async say(args: Record<string, unknown>): Promise<ToolOutcome> {

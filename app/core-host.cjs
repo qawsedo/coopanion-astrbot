@@ -132,6 +132,8 @@ class CoreHost extends EventEmitter {
         });
       } else if (msg?.type === 'companion:language') {
         this.emit('language', msg.language);
+      } else if (msg?.type === 'companion:memory-cleanup' && Array.isArray(msg.paths)) {
+        this.emit('memory-cleanup', msg.paths.filter((path) => typeof path === 'string'));
       } else if (msg?.type === 'companion:auto-update' && typeof msg.enabled === 'boolean') {
         this.emit('auto-update', msg.enabled);
       } else if (msg?.type === 'cortico:ready') {

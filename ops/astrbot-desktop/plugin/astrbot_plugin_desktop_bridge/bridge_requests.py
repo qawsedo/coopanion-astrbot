@@ -50,6 +50,8 @@ class RequestRegistry:
     def __init__(self, *, clock=time.monotonic, media_ttl=MEDIA_TTL_SECONDS,
                  max_image_bytes=MAX_IMAGE_BYTES, max_audio_bytes=MAX_AUDIO_BYTES,
                  max_media_bytes=MAX_MEDIA_BYTES):
+        from .bridge_proactive import ProactiveQueue
+
         self._requests = {}
         self._sessions = {}
         self._media = {}
@@ -59,6 +61,7 @@ class RequestRegistry:
         self._max_image_bytes = max_image_bytes
         self._max_audio_bytes = max_audio_bytes
         self._max_media_bytes = max_media_bytes
+        self.proactive = ProactiveQueue(clock=clock)
 
     @property
     def active_count(self):
@@ -94,6 +97,9 @@ class RequestRegistry:
         attachment_id = self._store_media(media_type, mime_type, content)
         record.blocks.append({'type': media_type, 'attachmentId': attachment_id, 'mimeType': mime_type})
         return attachment_id
+
+    def store_proactive_media(self, media_type, mime_type, content):
+        return self._store_media(media_type, mime_type, content)
 
     def store_upload(self, mime_type, content):
         media_type = 'image' if isinstance(mime_type, str) and mime_type.startswith('image/') else 'audio'
@@ -173,6 +179,7 @@ class RequestRegistry:
 
     def shutdown(self):
         self._stopping = True
+        self.proactive.shutdown()
         self._media.clear()
         for request_id in list(self._requests):
             self.fail(request_id, BridgeError('unavailable', 503))

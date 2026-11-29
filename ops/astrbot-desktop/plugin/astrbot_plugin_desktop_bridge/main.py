@@ -27,7 +27,9 @@ class DesktopBridgePlugin(Star):
         if any(p.meta().id == 'desktop_bridge' for p in self.context.platform_manager.platform_insts):
             raise ValueError('桌面桥接平台已在运行')
         registry = RequestRegistry()
-        self.platform = DesktopBridgePlatform(self.context, registry, config.provider_id)
+        self.platform = DesktopBridgePlatform(
+            self.context, registry, config.provider_id, config.enable_proactive_messages,
+        )
         self.context.platform_manager.platform_insts.append(self.platform)
         self.server = BridgeServer(config, self.platform)
         try:

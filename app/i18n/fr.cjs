@@ -11,6 +11,7 @@ module.exports = {
   trayClickThroughTip: 'Coopanion (les clics traversent Coo)',
   trayRestart: 'Redémarrer',
   trayQuit: 'Quitter',
+  memoryCleanupFailed: 'Certains anciens fichiers Memory locaux n’ont pas pu être supprimés. Coopanion utilise la Persona et la mémoire AstrBot ; le nettoyage sera retenté au prochain démarrage.',
 
   coreFailed: (times, code, logFile) => `Le Core s'est arrêté ${times} fois en 5 minutes (code de sortie ${code}) et n'est plus redémarré. Si l'application vient d'être mise à jour, choisissez « Quitter » dans le menu de la barre d'état, puis rouvrez Coopanion. Journal : ${logFile}`,
   coreIncomplete: (url, logFile) => `Des fichiers de Coopanion manquent : le Core ne peut pas démarrer. Téléchargez le programme d'installation complet depuis ${url} et installez-le dans le même dossier ; les paramètres, API Keys, prompts et la mémoire sont conservés. Journal : ${logFile}`,

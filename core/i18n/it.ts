@@ -60,16 +60,6 @@ const it: Translation<CoreText> = {
     gotName: (name: string) => `${name}, me lo ricordo!`,
     askSource: 'Dove hai sentito parlare di me?',
     sourceThanks: 'Ah, capisco. Coo...',
-    askPersona: 'Secondo te, come dovrei essere...',
-    personas: {
-      coo: { label: 'Piccolo e curioso', line: "Cos'è questo? Vado a dare un'occhiata. Coo..." },
-      grail: { label: 'Appiccicoso e goloso', line: 'Cosa stai mangiando? Dammene un morso. Coo...' },
-      forge: { label: 'Affidabile e capace', line: "Cosa c'è da fare? Lascia fare a me, ci metto poco. Coo." },
-      heart: { label: 'Vivace, sempre con te', line: 'Eccomi! Ti faccio compagnia tutto il giorno. Coo!' },
-      winter: { label: 'Quieto e taciturno', line: '...Mm. Coo.' },
-      whale: { label: 'DeepSeek Chan', line: "Eccoti di nuovo! Cos'è questo? Fammi vedere. Coo..." },
-    },
-    dressHint: { text: 'I colori si cambiano in Guardaroba', dress: 'Guardaroba' },
     askRoam: 'Di solito devo starmene in pace o muovermi tanto? Clicca una scheda per vedere cosa farei.',
     roam: {
       off: { label: 'Resta sul posto', level: 'Basso', line: 'Allora resto al mio posto e mi muovo quando mi chiami.' },
@@ -118,9 +108,8 @@ const it: Translation<CoreText> = {
     gotIt: 'Capito',
     buttons: 'Tieni il puntatore su di me e accanto spuntano alcuni pulsanti; con il clic destro vedi gli stessi, più impostazioni, pausa ed esci. Scegli quelli che usi di più; potrai cambiarli dopo nelle impostazioni.',
     ok: 'OK',
-    persona: 'Come sono e come parlo è scritto nella pagina Prompt di sistema della finestra delle impostazioni. Per cambiarmi, modificalo lì, oppure dimmelo e lo cambio io.',
-    personaMark: 'Prompt di sistema',
-    personaOk: 'Ho capito',
+    astrbotAuthority: 'AstrBot gestisce la Persona della conversazione e la Memoria persistente. Puoi comunque scegliere l’aspetto di Coo in Guardaroba.',
+    authorityOk: 'Ho capito',
     finish: MAC
       ? 'Tutto pronto! La mia icona è anche nella barra dei menu; cliccala per cambiare le impostazioni.'
       : process.platform === 'linux'

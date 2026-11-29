@@ -7,19 +7,21 @@ from astrbot.core.provider.entities import ProviderType
 
 from .bridge_event import DesktopBridgeEvent
 from .bridge_protocol import BridgeError
+from .bridge_proactive import encode_message_chain
 
 
 class DesktopBridgePlatform(Platform):
-    def __init__(self, context, registry, provider_id=''):
+    def __init__(self, context, registry, provider_id='', enable_proactive_messages=False):
         super().__init__({'id': 'desktop_bridge', 'type': 'desktop_bridge'}, context.get_event_queue())
         self.context = context
         self.registry = registry
         self.provider_id = provider_id
+        self.enable_proactive_messages = enable_proactive_messages
         self.stopped = asyncio.Event()
 
     def meta(self):
         return PlatformMetadata('desktop_bridge', 'Desktop pet bridge', 'desktop_bridge',
-            support_streaming_message=False, support_proactive_message=False)
+            support_streaming_message=False, support_proactive_message=self.enable_proactive_messages)
 
     async def run(self):
         await self.stopped.wait()
@@ -49,10 +51,9 @@ class DesktopBridgePlatform(Platform):
     async def send_by_session(self, session, message_chain):
         if not isinstance(message_chain, MessageChain):
             return None
-        for component in message_chain.chain:
-            kind = getattr(getattr(component, 'type', None), 'value', getattr(component, 'type', None))
-            if kind in {'Image', 'Record'}:
-                task = self.registry.append_media_to_session(session.session_id, component)
-                if task is not False:
-                    await task
+        if not self.enable_proactive_messages:
+            raise BridgeError('proactive_disabled', 409)
+        blocks = await encode_message_chain(message_chain, self.registry)
+        if blocks:
+            self.registry.proactive.enqueue(session.session_id, blocks)
         return None

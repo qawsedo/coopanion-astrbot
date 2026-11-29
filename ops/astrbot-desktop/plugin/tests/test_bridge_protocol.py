@@ -60,6 +60,17 @@ class BridgeProtocolTests(unittest.TestCase):
                 "shared_session_id": "desktop",
             })
 
+    def test_proactive_messages_default_off_and_can_be_enabled(self):
+        base = {
+            "access_token": "a" * 40,
+            "host": "0.0.0.0",
+            "port": 6198,
+            "shared_session_id": "550e8400-e29b-41d4-a716-446655440000",
+        }
+
+        self.assertFalse(validate_config(base).enable_proactive_messages)
+        self.assertTrue(validate_config({**base, "enable_proactive_messages": True}).enable_proactive_messages)
+
 
 if __name__ == "__main__":
     unittest.main()

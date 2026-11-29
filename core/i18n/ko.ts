@@ -60,16 +60,6 @@ const ko: Translation<CoreText> = {
     gotName: (name: string) => `${name}, 기억했어!`,
     askSource: '나를 어디서 알게 됐어?',
     sourceThanks: '아, 그렇구나, Coo...',
-    askPersona: '내가 어떤 모습이었으면 좋겠어...?',
-    personas: {
-      coo: { label: '작고 호기심 많은', line: '이건 뭐야? 가까이 가서 한번 볼래, Coo...' },
-      grail: { label: '껌딱지에 욕심쟁이', line: '뭐 먹는 거야? 나도 한 입만 줘, Coo...' },
-      forge: { label: '믿음직하고 야무진', line: '뭘 하면 돼? 나한테 맡겨, 금방 끝내 줄게, Coo.' },
-      heart: { label: '활발하고 늘 곁에', line: '나 왔어! 오늘도 계속 네 옆에 있을게, Coo!' },
-      winter: { label: '조용하고 말 없는', line: '……응, Coo.' },
-      whale: { label: 'DeepSeek 쨩', line: '어서 와! 이건 뭐야? 나도 한번 보자, Coo...' },
-    },
-    dressHint: { text: '배색은 꾸미기 페이지에서 바꿀 수 있어', dress: '꾸미기' },
     askRoam: '평소에 조용히 있을까, 활발하게 움직일까? 눌러 보면 내가 어떻게 하는지 보여 줄게.',
     roam: {
       off: { label: '제자리', level: '낮음', line: '그럼 얌전히 서 있다가 네가 부르면 움직일게.' },
@@ -118,9 +108,8 @@ const ko: Translation<CoreText> = {
     gotIt: '알겠어',
     buttons: '내 위에 마우스를 올리면 옆에 버튼이 몇 개 나타나. 오른쪽 클릭해도 같은 버튼에 설정, 일시 중지, 종료가 더해질 뿐이야. 자주 쓰는 걸 골라 줘. 나중에 설정에서 바꿀 수도 있어.',
     ok: '응',
-    persona: '내 성격이랑 말투는 설정 창의 시스템 프롬프트 페이지에 적혀 있어. 내 모습을 바꾸고 싶으면 거기서 고쳐도 되고, 그냥 나한테 말해주면 내가 직접 바꿀게.',
-    personaMark: '시스템 프롬프트',
-    personaOk: '알겠어',
+    astrbotAuthority: '대화 Persona와 영구 Memory는 AstrBot에서 관리합니다. Coo의 외형은 꾸미기 페이지에서 선택할 수 있습니다.',
+    authorityOk: '알겠어',
     finish: MAC
       ? '다 준비됐어! 메뉴 막대에도 내 아이콘이 있으니까, 설정을 바꾸고 싶으면 그걸 클릭해.'
       : process.platform === 'linux'

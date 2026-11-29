@@ -60,16 +60,6 @@ const fr: Translation<CoreText> = {
     gotName: (name: string) => `${name}, c'est noté !`,
     askSource: 'Où est-ce que tu as entendu parler de moi ?',
     sourceThanks: 'Ah, je vois. Coo...',
-    askPersona: 'À ton avis, je devrais être...',
-    personas: {
-      coo: { label: 'Petit et curieux', line: "Qu'est-ce que c'est ? Je vais jeter un œil. Coo..." },
-      grail: { label: 'Collant et gourmand', line: "Tu manges quoi ? Donne-m'en une bouchée, allez. Coo..." },
-      forge: { label: 'Fiable et efficace', line: "Qu'est-ce qu'il y a à faire ? Laisse-moi faire, j'en ai pour une minute. Coo." },
-      heart: { label: 'Enjoué, toujours là', line: 'Me voilà ! Je reste avec toi toute la journée. Coo !' },
-      winter: { label: 'Calme et taciturne', line: '...Mm. Coo.' },
-      whale: { label: 'DeepSeek Chan', line: "Bon retour ! Qu'est-ce que c'est ? Fais voir. Coo..." },
-    },
-    dressHint: { text: 'Tu peux changer les couleurs dans Habillage', dress: 'Habillage' },
     askRoam: "D'habitude, tu préfères que je reste tranquille ou que je bouge beaucoup ? Clique sur une carte pour voir ce que je fais.",
     roam: {
       off: { label: 'Reste sur place', level: 'Faible', line: "Alors je reste bien sage et je bouge quand tu m'appelles." },
@@ -118,9 +108,8 @@ const fr: Translation<CoreText> = {
     gotIt: 'Compris',
     buttons: 'Pose le pointeur sur moi et quelques boutons apparaissent à côté ; un clic droit montre les mêmes, plus paramètres, pause et quitter. Choisis ceux que tu utilises le plus ; tu pourras les changer plus tard dans les paramètres.',
     ok: 'OK',
-    persona: 'Mon caractère et ma façon de parler sont écrits sur la page Prompt système des paramètres. Pour me changer, modifie-la là-bas, ou dis-le-moi directement et je le ferai moi-même.',
-    personaMark: 'Prompt système',
-    personaOk: 'Entendu',
+    astrbotAuthority: 'AstrBot gère la Persona de conversation et la mémoire persistante. Vous pouvez toujours choisir l’apparence de Coo dans Habillage.',
+    authorityOk: 'Entendu',
     finish: MAC
       ? "Tout est prêt ! Mon icône est aussi dans la barre des menus ; clique dessus si tu veux changer les réglages."
       : process.platform === 'linux'

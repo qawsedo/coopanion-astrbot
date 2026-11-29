@@ -13,7 +13,7 @@ afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive: 
 /** stop()'s wait for extensions in the `installing-stuck` run; its shutdown countdown is 100 ms. */
 const STUCK_EXTENSIONS_MS = 300;
 
-async function exercise(mode: 'clean' | 'hung' | 'console' | 'installing' | 'installing-hung' | 'installing-stuck') {
+async function exercise(mode: 'clean' | 'hung' | 'console' | 'installing' | 'installing-hung' | 'installing-stuck' | 'memory-cleanup') {
   const root = mkdtempSync(join(tmpdir(), 'coo-core-host-'));
   roots.push(root);
   mkdirSync(join(root, 'core'));
@@ -35,6 +35,7 @@ async function exercise(mode: 'clean' | 'hung' | 'console' | 'installing' | 'ins
       if (msg.type === 'test:exit') process.exit(0);
     });
     process.send({ type: 'companion:ready', port: 1, dataDir: process.cwd() });
+    if (process.env.COOPANION_TEST_STOP === 'memory-cleanup') process.send({ type: 'companion:memory-cleanup', paths: ['workspace', 42, 'prompts/ORIENTATION.md'] });
   `);
   writeFileSync(join(root, 'drive.cjs'), `
     const { once } = require('node:events');
@@ -42,7 +43,9 @@ async function exercise(mode: 'clean' | 'hung' | 'console' | 'installing' | 'ins
     const host = new CoreHost({ appRoot: process.cwd(), logDir: 'logs', env: process.env, resolveProxy: async () => 'DIRECT' });
     const states = [];
     const exits = [];
+    const cleanup = [];
     host.on('state', (state, exit) => { states.push(state); if (exit) exits.push(exit); });
+    host.on('memory-cleanup', (paths) => cleanup.push(paths));
     (async () => {
       const ready = once(host, 'ready');
       await host.start();
@@ -72,7 +75,7 @@ async function exercise(mode: 'clean' | 'hung' | 'console' | 'installing' | 'ins
       const [code, signal] = await exited;
       console.log(JSON.stringify({ code, signal, elapsed, original: original.pid, replacement,
         child: host.child, port: host.port, state: host.state, crashes: host.crashes, states, exits,
-        settled: require('node:fs').existsSync('settled') }));
+        settled: require('node:fs').existsSync('settled'), cleanup }));
     })().catch((err) => { console.error(err); process.exitCode = 1; host.child?.kill('SIGKILL'); });
   `);
   const child = spawn(require('electron'), [join(root, 'drive.cjs')], {
@@ -91,6 +94,10 @@ async function exercise(mode: 'clean' | 'hung' | 'console' | 'installing' | 'ins
 }
 
 describe('Core shutdown', () => {
+  it('forwards failed local Memory cleanup targets to the app process', async () => {
+    const result = await exercise('memory-cleanup');
+    expect(result.cleanup).toEqual([['workspace', 'prompts/ORIENTATION.md']]);
+  });
   it.each(['installing', 'installing-hung'] as const)('waits past the grace period for mutations, then resumes the shutdown deadline (%s)', async mode => {
     const result = await exercise(mode);
     expect(result).toMatchObject({ settled: true, child: null, state: 'stopped', crashes: [] });

@@ -13,6 +13,7 @@ module.exports = {
   trayClickThroughTip: 'Coopanion（鼠标穿透中）',
   trayRestart: '重新启动',
   trayQuit: '退出',
+  memoryCleanupFailed: '旧的本地记忆文件未能全部删除。Coopanion 已使用 AstrBot 的人格和记忆；下次启动会重试清理。',
 
   /** Core 在 5 分钟内退出太多次,不再重启;系统通知和错误框里显示 */
   coreFailed: (times, code, logFile) => `Core 在 5 分钟内退出了 ${times} 次（退出码 ${code}），已停止重试。如果刚刚更新过，请从托盘菜单选择「退出」，再重新打开 Coopanion。日志：${logFile}`,

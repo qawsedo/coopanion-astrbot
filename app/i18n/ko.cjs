@@ -11,6 +11,7 @@ module.exports = {
   trayClickThroughTip: 'Coopanion (클릭이 Coo를 통과하는 중)',
   trayRestart: '다시 시작',
   trayQuit: '종료',
+  memoryCleanupFailed: '이전 로컬 Memory 파일을 모두 삭제하지 못했습니다. AstrBot Persona와 Memory로 실행했으며 다음 시작 때 다시 삭제합니다.',
 
   coreFailed: (times, code, logFile) => `Core가 5분 안에 ${times}번 종료되어(종료 코드 ${code}) 더 이상 다시 시작하지 않습니다. 방금 업데이트했다면 트레이 메뉴에서 '종료'를 선택한 뒤 Coopanion을 다시 여세요. 로그: ${logFile}`,
   coreIncomplete: (url, logFile) => `Coopanion 프로그램 파일이 일부 없어 Core를 시작할 수 없습니다. ${url}에서 전체 설치 프로그램을 내려받아 원래 폴더에 설치하세요. 설정, API Key, 프롬프트, 기억은 그대로 유지됩니다. 로그: ${logFile}`,

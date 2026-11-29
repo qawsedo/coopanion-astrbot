@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import { AstrBotClient, BridgeError } from '../src/client.ts';
+import { ASTRBOT_BRIDGE_PROTOCOL_VERSION, AstrBotClient, BridgeError } from '../src/client.ts';
 import type { Request } from 'cortico/protocol/open-responses/index.ts';
 
 const servers: Server[] = [];
@@ -23,10 +23,118 @@ describe('AstrBot bridge client', () => {
     const seen: string[] = [];
     const baseUrl = await serve((req, res, body) => {
       seen.push(`${req.method} ${req.url} ${body}`);
-      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ protocolVersion: 4, pluginVersion: '0.3.0', providerAvailable: true }));
+      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ protocolVersion: ASTRBOT_BRIDGE_PROTOCOL_VERSION, pluginVersion: '0.4.0', providerAvailable: true }));
     });
     await new AstrBotClient(baseUrl, 'secret').health();
     expect(seen).toEqual(['GET /v1/health ']);
+  });
+
+  it('rejects a bridge that only supports protocol v4', async () => {
+    const baseUrl = await serve((_req, res) => {
+      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({
+        protocolVersion: 4, pluginVersion: '0.3.0', providerAvailable: true,
+      }));
+    });
+
+    await expect(new AstrBotClient(baseUrl, 'secret').health()).rejects.toMatchObject({ status: 502 });
+  });
+
+  it('treats a disabled proactive queue as an empty poll', async () => {
+    const baseUrl = await serve((_req, res) => {
+      res.writeHead(409, { 'content-type': 'application/json' }).end(JSON.stringify({ error: { code: 'proactive_disabled' } }));
+    });
+    await expect(new AstrBotClient(baseUrl, 'secret').pollProactive('550e8400-e29b-41d4-a716-446655440001')).resolves.toBeNull();
+  });
+
+  it('rejects malformed proactive block descriptors before downloading media', async () => {
+    let requests = 0;
+    const baseUrl = await serve((_req, res) => {
+      requests++;
+      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({
+        message: { id: 'message-1', blocks: [{ type: 'image', attachmentId: 'image-1', mimeType: 'image/svg+xml' }] },
+      }));
+    });
+    await expect(new AstrBotClient(baseUrl, 'secret', fetch, { put: () => 'local' })
+      .pollProactive('550e8400-e29b-41d4-a716-446655440001')).rejects.toMatchObject({ status: 502 });
+    expect(requests).toBe(1);
+  });
+
+  it('polls with the stable client ID and hands ordered media blocks to Coopanion', async () => {
+    const image = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 1]);
+    const audio = Buffer.from('RIFF\x04\x00\x00\x00WAVEaudio', 'binary');
+    const seen: string[] = [];
+    const server = createServer(async (req, res) => {
+      for await (const _chunk of req) {}
+      seen.push(`${req.method} ${req.url} ${req.headers.authorization ?? ''}`);
+      if (req.url === '/v1/proactive/poll?client_id=550e8400-e29b-41d4-a716-446655440001') {
+        res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ message: {
+          id: 'message-1', blocks: [
+            { type: 'text', text: '先看图' },
+            { type: 'image', attachmentId: 'image-id', mimeType: 'image/png' },
+            { type: 'text', text: '再听' },
+            { type: 'audio', attachmentId: 'audio-id', mimeType: 'audio/wav' },
+          ],
+        } }));
+      } else if (req.url === '/v1/media/image-id') {
+        res.writeHead(200, { 'content-type': 'image/png' }).end(image);
+      } else {
+        res.writeHead(200, { 'content-type': 'audio/wav' }).end(audio);
+      }
+    });
+    servers.push(server);
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const baseUrl = `http://127.0.0.1:${(server.address() as { port: number }).port}/v1`;
+    const stored: Array<{ bytes: Uint8Array; mime: string }> = [];
+    const handoff = { put: (bytes: Uint8Array, mime: string) => { stored.push({ bytes, mime }); return `local-${stored.length}`; } };
+    const client = new AstrBotClient(baseUrl, 'secret', fetch, handoff);
+
+    const message = await client.pollProactive('550e8400-e29b-41d4-a716-446655440001');
+
+    expect(message).toEqual({ id: 'message-1', blocks: [
+      { type: 'text', text: '先看图' }, { type: 'image', handle: 'local-1', mimeType: 'image/png' },
+      { type: 'text', text: '再听' }, { type: 'audio', handle: 'local-2', mimeType: 'audio/wav' },
+    ] });
+    expect(Buffer.from(stored[0]!.bytes)).toEqual(image);
+    expect(Buffer.from(stored[1]!.bytes)).toEqual(audio);
+    expect(seen).toEqual([
+      'GET /v1/proactive/poll?client_id=550e8400-e29b-41d4-a716-446655440001 Bearer secret',
+      'GET /v1/media/image-id Bearer secret',
+      'GET /v1/media/audio-id Bearer secret',
+    ]);
+  });
+
+  it('acknowledges the displayed proactive message with the same bridge token', async () => {
+    let seen: { method?: string; url?: string; auth?: string; body?: unknown } = {};
+    const baseUrl = await serve((req, res, body) => {
+      seen = { method: req.method, url: req.url, auth: req.headers.authorization, body: JSON.parse(body) };
+      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ acknowledged: true }));
+    });
+
+    const clientId = '550e8400-e29b-41d4-a716-446655440001';
+    await expect(new AstrBotClient(baseUrl, 'secret').ackProactive(clientId, 'message-1')).resolves.toBe(true);
+    expect(seen).toEqual({
+      method: 'POST', url: '/v1/proactive/ack', auth: 'Bearer secret',
+      body: { client_id: clientId, message_id: 'message-1' },
+    });
+  });
+
+  it('cancels an in-flight proactive long poll with the caller signal', async () => {
+    let started!: () => void;
+    const requestStarted = new Promise<void>((resolve) => { started = resolve; });
+    const server = createServer((req, res) => {
+      started();
+      req.on('close', () => res.destroy());
+    });
+    servers.push(server);
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const baseUrl = `http://127.0.0.1:${(server.address() as { port: number }).port}/v1`;
+    const controller = new AbortController();
+    const pending = new AstrBotClient(baseUrl, 'secret').pollProactive('550e8400-e29b-41d4-a716-446655440001', controller.signal);
+    await requestStarted;
+
+    controller.abort();
+
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
   });
 
   it('sends only the newest user text with bridge authentication', async () => {

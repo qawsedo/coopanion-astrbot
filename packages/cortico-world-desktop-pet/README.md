@@ -1,4 +1,4 @@
-<!-- Owner: src/definition.ts, src/webui/client.ts, src/cua/cua.ts, src/cua/engine/user-activity.ts, src/cua/engine/wait-idle.ts, src/cua/engine/foreground.ts, src/world.ts, src/asr/hotkey.ts, src/asr/system-recognizer.ts, src/asr/transcription-api.ts, web/mic.js, host/app-store.cjs -->
+<!-- Owner: src/definition.ts, src/webui/client.ts, src/cua/cua.ts, src/cua/engine/user-activity.ts, src/cua/engine/wait-idle.ts, src/cua/engine/foreground.ts, src/world.ts, src/server.ts, web/pet-app.js, src/asr/hotkey.ts, src/asr/system-recognizer.ts, src/asr/transcription-api.ts, web/mic.js, host/app-store.cjs -->
 
 <p align="center">
   <picture>
@@ -8,6 +8,8 @@
 </p>
 
 [Cortico](https://github.com/Pal-AI-Lab/Cortico) 的桌宠 World,一个独立的扩展包。
+
+AstrBot 桌面桥启用主动消息后，桌宠 World 会显示并归档收到的文字、Emoji、图片和音频；音频会在桌宠窗口自动播放，不会触发新的模型回复。断线重试使用来源 ID 避免重复写入历史。
 
 桌宠和语音面板的读取失败显示在内容区域；操作失败显示在发起控件旁。提示组件随面板一起打包，不依赖设置窗口的运行时代码。撤回聊天消息失败的回执携带消息游标，供界面定位对应操作。
 [Coopanion](https://github.com/Pal-AI-Lab/Coopanion) 桌面上的 Coo 就是它。

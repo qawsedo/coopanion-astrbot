@@ -1,5 +1,10 @@
 # `packages/cortico-provider-astrbot/src/index.ts`
 
+## 0.4.0
+
+- Poll protocol v5 proactive messages and display them through the desktop-pet World without model generation.
+- Share the bridge client and media handoff with the Core receiver.
+
 ## 0.3.0
 
 - Transfer current-turn images and ordered AstrBot image/audio replies over bridge protocol v4.

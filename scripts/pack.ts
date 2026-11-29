@@ -13,7 +13,7 @@
  * Windows (`Coopanion-Setup-<version>-arm64.exe` for Windows on Arm), `dist/Coopanion-<version>-mac-<arch>.dmg` and
  * `.zip` on a Mac, `dist/Coopanion-<version>-linux-x64.AppImage` and `.deb` on Linux. `PACK_ARCH` (x64 or arm64)
  * builds for another architecture than the machine's: npm installs that architecture's native packages (esbuild,
- * koffi, sherpa-onnx), electron-builder packs that Electron and the Windows build takes that MinGit, so one Apple
+ * koffi, sherpa-onnx), and electron-builder packs that Electron, so one Apple
  * silicon Mac builds both Mac downloads and one x64 Windows machine both Windows ones. In such a build koffi's
  * install script, which loads koffi on the build machine, finds the workspace's own through the NODE_PATH that
  * pnpm's `tsx` shim sets.
@@ -25,12 +25,10 @@
  * `dist/Coopanion-<version>-win-<arch>-portable.zip`: the app directory to unpack anywhere, without the updater.
  * The channel and app id go into the app's package.json as `coopanion` (app/main.cjs).
  */
-import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative, sep } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { unzipSync } from 'fflate';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const OUT = join(ROOT, 'build', `app-${Date.now()}-${process.pid}`);
@@ -82,47 +80,6 @@ for (const name of WORKSPACE) {
  */
 const OPTIONAL_DEPS = { 'sherpa-onnx-win-arm64': DEPS['sherpa-onnx-node'] };
 
-/**
- * Git for Windows' MinGit, which the Windows build carries for the history of Coo's workspace (core/persona.ts;
- * app/main.cjs puts its cmd\ first on the Core's PATH). Pinned by version and SHA-256 for each architecture; the
- * download is kept in build/cache/.
- */
-const MINGIT: Record<string, { url: string; sha256: string }> = {
-  x64: {
-    url: 'https://github.com/git-for-windows/git/releases/download/v2.56.0.windows.1/MinGit-2.56.0-64-bit.zip',
-    sha256: '064b440ff870ed5198527e8f3a92cdf5bd2fd0fedf5e718af95e3fdaddeff718',
-  },
-  arm64: {
-    url: 'https://github.com/git-for-windows/git/releases/download/v2.56.0.windows.1/MinGit-2.56.0-arm64.zip',
-    sha256: 'cb3b0f2d486ea52673227151a5baf5bc13861ff80e74e94e46d614d1bfcd5c06',
-  },
-};
-
-async function addMinGit(dir: string): Promise<void> {
-  const mingit = MINGIT[ARCH];
-  if (!mingit) throw new Error(`没有 ${ARCH} 的 MinGit`);
-  const cached = join(ROOT, 'build', 'cache', mingit.url.split('/').pop()!);
-  if (!existsSync(cached)) {
-    const res = await fetch(mingit.url);
-    if (!res.ok) throw new Error(`MinGit 下载失败:HTTP ${res.status} ${mingit.url}`);
-    mkdirSync(dirname(cached), { recursive: true });
-    writeFileSync(cached, Buffer.from(await res.arrayBuffer()));
-  }
-  const zip = readFileSync(cached);
-  const sum = createHash('sha256').update(zip).digest('hex');
-  if (sum !== mingit.sha256) {
-    rmSync(cached);
-    throw new Error(`MinGit 校验不符:得到 ${sum},应为 ${mingit.sha256}`);
-  }
-  for (const [name, data] of Object.entries(unzipSync(zip))) {
-    if (name.endsWith('/')) continue;
-    const file = join(dir, name);
-    mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, data);
-  }
-  console.log(`MinGit ${relative(ROOT, dir)}`);
-}
-
 const skip = (base: string) => (src: string) => {
   const rel = relative(base, src).split(sep);
   // the top-level extensions/ of the staged Cortico is a junction to the developer's own data
@@ -165,7 +122,6 @@ for (const name of WORKSPACE) {
   manifest.dependencies[name] = (JSON.parse(readFileSync(join(from, 'package.json'), 'utf8')) as { version: string }).version;
 }
 writeFileSync(join(OUT, 'package.json'), JSON.stringify(manifest, null, 2));
-if (process.platform === 'win32') await addMinGit(join(OUT, 'mingit'));
 console.log(`app directory ready: ${relative(ROOT, OUT)}`);
 
 const target = process.platform === 'darwin' ? '--mac' : process.platform === 'linux' ? '--linux' : '--win';
